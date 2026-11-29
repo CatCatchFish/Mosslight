@@ -1,0 +1,393 @@
+{
+  "todos": [
+    {
+      "id": "t-apk-submit",
+      "title": "上传 v1.2.0 提审包（glimmer-defense-1.2.0-debug.apk）至 TapTap 开发者后台",
+      "note": "版本号 1.2.0 (code 39)，含 3 座全气候联动奇匠炮塔（风标回旋塔 / 鸣钟共鸣塔 / 云罐捕天塔）、本地离线 7 日签到（第 2/4 天永久解锁奇匠塔 + 18★ 星辉）、10 路星辉加护（45★ 提前满级、老档无损返还）、5 大 Boss 关路线加长重制及新旧版本无缝升级兼容修复。",
+      "cat": "发版提审",
+      "prio": "P0",
+      "done": false
+    },
+    {
+      "id": "t-tap-new-version-ops",
+      "title": "配置 TapTap「新版本运营」（v1.2.0 过审即刻生效 7 天四资源位）",
+      "note": "路径：开发者后台 → 数据 & 表现 → 新版本运营。v1.2.0 过审后立即配置，吃满首页/详情页/搜索页/我的游戏 4 个免费官方入口。",
+      "cat": "TapTap运营",
+      "prio": "P0",
+      "done": false
+    },
+    {
+      "id": "t-tap-official-push",
+      "title": "发送 TapTap「官方消息推送」召回 57 位关注玩家",
+      "note": "路径：开发者后台 → 互动运营 → 官方消息推送。本周 1/1 免费额度（历史已发 0 条）；待 v1.2.0 过审后推送大版本亮点（奇匠三塔 / 7 日签到免费领塔 / 10 路加护 / 零广零氪）触达关注者。",
+      "cat": "TapTap运营",
+      "prio": "P0",
+      "done": false
+    },
+    {
+      "id": "t-rep-plan",
+      "title": "确认 TapTap 500 元推荐计划时段并提交投放",
+      "note": "已在 REP 后台填好草稿（总预算 500 / 每日 500 / 7 元单机基准出价）。建议勾选晚间黄金时段并在 v1.2.0 过审后开跑。",
+      "cat": "TapTap运营",
+      "prio": "P0",
+      "done": false
+    },
+    {
+      "id": "t-guide-post",
+      "title": "在 TapTap 论坛以官方身份发布《三星通关指南》并置顶加精",
+      "note": "正文位于 outputs/store/official-guide-v1.1.5.md，封面用 guide-cover-1920x1080.png，正文按序插 6 张实机图（可顺带补充 v1.2.0 奇匠三塔与 7 日签到说明）。",
+      "cat": "TapTap运营",
+      "prio": "P0",
+      "done": false
+    },
+    {
+      "id": "t-tap-announcement",
+      "title": "配置 TapTap「活动或公告」详情页置顶公告条",
+      "note": "路径：开发者后台 → 互动运营 → 活动或公告（当前 0/2 条）。v1.2.0 上线后发布版本亮点（奇匠三塔 / 7 日签到 / 10 路加护）与纯单机无广无氪说明，拉升详情页转化率（当前 0.2%）。",
+      "cat": "TapTap运营",
+      "prio": "P1",
+      "done": false
+    },
+    {
+      "id": "t-tap-guide-tab",
+      "title": "补齐 10 篇系列攻略解锁 TapTap 详情页「游戏攻略」Tab",
+      "note": "路径：开发者后台 → 互动运营 → 游戏攻略（当前 0/10 篇）。拆分 official-guide-v1.1.5.md 为生态机制、天气化学联动、霜脊融雪、5 大领主打法与 19 建筑专精等 10 篇有效攻略。",
+      "cat": "TapTap运营",
+      "prio": "P1",
+      "done": false
+    },
+    {
+      "id": "t-tap-survey",
+      "title": "配置 TapTap「调查问卷」（3 题轻量反馈）定位流失与下版方向",
+      "note": "路径：开发者后台 → 互动运营 → 调查问卷（当前 0 份）。聚焦卡关节点、最期待的新模式（无尽/词条/新章）与手机端操作手感。",
+      "cat": "TapTap运营",
+      "prio": "P1",
+      "done": false
+    },
+    {
+      "id": "t-tap-miniapp-sync",
+      "title": "核查并同步 TapTap「免安装试玩」（tapmcnm2srtgxihcmk）至 v1.2.0",
+      "note": "后台数据显示免安装加载完成率高达 88.89%，显著优于 APK 直接下载转化；确保免安装试玩包保持最新 v1.2.0 版本以承接首页推荐流。",
+      "cat": "发版提审",
+      "prio": "P1",
+      "done": false
+    },
+    {
+      "id": "t-git-push",
+      "title": "提交并推送本轮 v1.2.0 源码、工作台与测试到 GitHub（CatCatchFish/Mosslight）",
+      "note": "已排除 *.apk、本地 *.mp4 与 outputs/store/icon-concepts/，推送源码并发布 v1.2.0 GitHub Release。",
+      "cat": "发版提审",
+      "prio": "P1",
+      "done": true
+    },
+    {
+      "id": "t-tapdb-review",
+      "title": "v1.2.0 上线 3 天后复盘 TapDB 前 6 关通关率、签到留存与评论区反馈",
+      "note": "定位卡关热点和评分反馈，作为 v1.2.1 体验优化或 v1.3.0 大版本优先级依据。",
+      "cat": "TapTap运营",
+      "prio": "P1",
+      "done": false
+    },
+    {
+      "id": "t-editor-pitch",
+      "title": "向 TapTap 运营提报「编辑推荐 / 宝藏独立单机专题 / 新游安利局」",
+      "note": "重点突出：纯单机无广无氪 + 19 建筑 38 专精（含奇匠三塔）+ 天气化学联动 + 逐塔积雪融雪 + 可互动地形机关。",
+      "cat": "TapTap运营",
+      "prio": "P1",
+      "done": false
+    },
+    {
+      "id": "t-sdk-login-cloudsave",
+      "title": "接入可选 TapTap 登录与「云存档」（保持离线免登录纯单机体验）",
+      "note": "路径：游戏服务 → TapTap 登录（已开启）/ 云存档（待开启）。严格在隐私同意后按需触发，于设置页提供可选云同步防丢档，并作为成就与排行榜的安卓前置条件（规划于 v1.2.1）。",
+      "cat": "代码迭代",
+      "prio": "P1",
+      "done": false
+    },
+    {
+      "id": "t-sdk-achievements",
+      "title": "开启并接入 TapTap「成就」系统与白金徽章（吃成就党定向曝光）",
+      "note": "路径：游戏服务 → 成就（待开启）。围绕 5 大领主首杀、18 关 54★ 满星、19 种隐藏景物彩蛋、暴风雪暖区破局、19 建筑全解锁与 7 日签到设计 15–20 项成就（规划于 v1.2.1）。",
+      "cat": "代码迭代",
+      "prio": "P1",
+      "done": false
+    },
+    {
+      "id": "t-sdk-moment",
+      "title": "接入 TapTap「内嵌动态」（tap-moment）打通游戏内论坛与攻略",
+      "note": "路径：游戏服务 → 内嵌动态（控制台已开启，APK 暂未引入 tap-moment 依赖）。在主菜单/营地提供直达入口，提升社区发帖活跃与留存权重（规划于 v1.2.1）。",
+      "cat": "代码迭代",
+      "prio": "P2",
+      "done": false
+    },
+    {
+      "id": "t-artisan-ad-trial",
+      "title": "后续接入激励视频广告后开启「奇匠炮塔」看广告试玩与「云罐捕天塔」广告永久解锁 UI 入口",
+      "note": "底层桥接已预留完毕（src/platform/rewarded-unlock.ts 的 requestRewardedTrial / requestRewardedUnlock 双 placement 与 save.armArtisanTrial 可重复试玩接口）。当前 v1.2.0 纯单机版本仅在界面展示「免费试玩 1 局」与签到第 2/4 天解锁，待接入广告 SDK（并评估合规认证）后注入 window.__mosslightRewardedBridge 即可自动点亮看广告试玩与永久解锁按钮。",
+      "cat": "代码迭代",
+      "prio": "P2",
+      "done": false
+    },
+    {
+      "id": "t-sdk-leaderboard",
+      "title": "开启并接入 TapTap「排行榜」（随 v1.3.0 无尽模式 / 挑战词条上线）",
+      "note": "路径：游戏服务 → 排行榜（待开启）。与无尽模式波次/积分或词条挑战榜绑定，承接 18 关通关后的长尾重玩留存。",
+      "cat": "代码迭代",
+      "prio": "P2",
+      "done": false
+    },
+    {
+      "id": "t-v130-plan",
+      "title": "规划 v1.3.0 大版本方向（无尽模式 / 挑战词条 / 新生态章节）",
+      "note": "结合 v1.2.0 论坛投票与评论区呼声确定下一个主打卖点。",
+      "cat": "代码迭代",
+      "prio": "P2",
+      "done": false
+    },
+    {
+      "id": "t-v120-done-pack",
+      "title": "完成 v1.2.0 奇匠三塔、7 日离线签到、10 路星辉加护、5 Boss 关重制、升级兼容审计与 186 项单测",
+      "note": "版本号 1.2.0 (code 39)，已验证老存档无损迁移、星辉返还、Chrome 74+ WebView 兼容与固定 keystore 签名（MD5 fbfb01bc39311e4668366a941762372d）。",
+      "cat": "代码迭代",
+      "prio": "P0",
+      "done": true
+    },
+    {
+      "id": "t-artisan-towers",
+      "title": "开发 3 座奇匠拓展解锁炮塔（风标回旋塔 / 鸣钟共鸣塔 / 云罐捕天塔）",
+      "note": "已完成核心战斗引擎（src/engine/artisan-towers.ts）、升级版像素美术与 6 态气象特效（src/render/artisan-tower-art.ts）、霜脊积雪层、炮塔图谱「奇匠特制」独立分组、免费试玩 1 局 + 预留激励视频永久解锁接口（src/platform/rewarded-unlock.ts）、Web Audio 合成音效及自动化单测全绿。",
+      "cat": "代码迭代",
+      "prio": "P1",
+      "done": true
+    },
+    {
+      "id": "t-devlog-post",
+      "title": "发布首篇《开发者日志》：逐塔积雪、听劝改版与炮塔图谱",
+      "note": "已以官方身份发布至 TapTap 论坛（https://www.taptap.cn/moment/875459370991747843），正文留档于 outputs/store/devlog-v1.1.5.md。",
+      "cat": "TapTap运营",
+      "prio": "P1",
+      "done": true
+    },
+    {
+      "id": "t-site-sync",
+      "title": "同步 v1.2.0 主视觉、实机截图、文案与 APK 直装链接到官网仓库（CatCatchFish/moss-index）",
+      "note": "已同步 docs/index.html、docs/privacy-policy.html、docs/site/app.js 及 v1.2.0 主视觉/奇匠图鉴/签到/10 路加护截图与 v1.2.0 APK Release 直装链接至 CatCatchFish/moss-index。",
+      "cat": "发版提审",
+      "prio": "P1",
+      "done": true
+    },
+    {
+      "id": "t-v115-done-pack",
+      "title": "完成 v1.1.5 功能开发、168 项单测、内嵌隐私合规、真机评价实测与提审 APK 签名校验",
+      "note": "含炮塔编队图谱、结算页强化、2/3 关轻提示、雪层天气联动、手机端适配、14/17/18 关重排及首启弹窗直展隐私政策与 OAID 披露。",
+      "cat": "代码迭代",
+      "prio": "P0",
+      "done": true
+    }
+  ],
+  "milestones": [
+    {
+      "version": "v1.3.0（无尽模式 / 挑战词条与榜单大版本）",
+      "meta": "远期规划",
+      "state": "next",
+      "items": [
+        "结合论坛投票与玩家反馈推进无尽模式 / 挑战词条 / 新生态章节方向",
+        "开启并接入 TapTap「排行榜」，绑定无尽模式或词条挑战延长 18 关通关后的长尾留存",
+        "扩展高难词条与全气候天气组合挑战玩法"
+      ]
+    },
+    {
+      "version": "v1.2.1（TapSDK 增长、云存档与广告试玩评估）",
+      "meta": "规划中",
+      "state": "next",
+      "items": [
+        "接入可选 TapTap 登录 +「云存档」（保留离线免登录纯单机体验）",
+        "开启并接入 TapTap「成就」系统与白金徽章，获取成就党定向曝光",
+        "接入「内嵌动态」（tap-moment）并结合 v1.2.0 TapDB 漏斗调优留存；视合规评估情况决定是否开启激励视频广告试玩/解锁「云罐捕天塔」"
+      ]
+    },
+    {
+      "version": "v1.2.0（奇匠三塔、7 日签到与 10 路加护 · 已打包）",
+      "meta": "code 39 · 11-29",
+      "state": "current",
+      "items": [
+        "新增 3 座全气候联动「奇匠特制」拓展炮塔（风标回旋塔 / 鸣钟共鸣塔 / 云罐捕天塔），全建筑扩至 19 座 / 38 条专精，支持免费试玩 1 局与 6 态天气特效",
+        "新增本地离线「7 日营地签到」（断签不清零、老玩家从第 0 天起步）：第 2/4 天永久解锁风标/鸣钟并直通炮塔编队，第 1/3/5/6/7 天共赠 18★；云罐捕天塔预留激励视频入口",
+        "「营地微光加护」扩至 10 条路线 / 30 阶（新增清剿赏金 / 瞭望校准 / 连射调校 / 微光壁垒），满级星耗降至 45★（老档保留已点等级并自动返还多出星辉，满级静默不打扰）",
+        "5 大领主关卡（第 06 / 09 / 12 / 17 / 18 关）Boss 路线加长至 55–72 秒并重调血量，完整呈现 Boss BGM 与攻防高潮",
+        "完成新旧版本升级兼容审计并修复 6 项边界问题（重开同步新加护、嵌套弹窗返回栈、退关不误扣试玩、岗哨回收率统一、鸣钟射程校准等），186 项自动化单测全绿"
+      ]
+    },
+    {
+      "version": "v1.1.7（老机型兼容与新手引导升级）",
+      "meta": "code 38 · 11-28",
+      "state": "done",
+      "items": [
+        "全量兼容老版本 Android System WebView（Chrome 74+），彻底修复战场空白、半屏与底栏缺失问题",
+        "全新 4 页实机图文首次安装新手引导，并新增一次性全屏聚光灯第 1 关入关引导",
+        "重构第 1 关顶部教学提示为轻量化定时浮层（无倒计时条、随操作复现、首通后自动静默）",
+        "精简设置面板：移除无效的「画面细节」与「新手指南」入口，默认开启游戏音效",
+        "修复首次启动隐私政策授权弹窗无法滑动的问题，18 组 176 项自动化测试全绿"
+      ]
+    },
+    {
+      "version": "v1.1.6（老机型兼容热修 · 历史包）",
+      "meta": "code 37 · 11-28",
+      "state": "done",
+      "items": [
+        "Vite 构建与 CSS 降级目标设为 chrome74，补齐老机型 JS/CSS/音频/图片解码回退",
+        "修复首次启动隐私政策弹窗滚动问题并新增 WebView 兼容回归测试"
+      ]
+    },
+    {
+      "version": "v1.1.5（已上线）",
+      "meta": "code 36 · 11-27",
+      "state": "done",
+      "items": [
+        "「炮塔编队」内嵌可翻阅「炮塔图谱」（未解锁剪影 + 已解锁双分支）",
+        "胜利结算页升级：星数动效 + 下一关像素预告卡 + 营地加护直达",
+        "第 2 关滚木 / 第 3 关兔卫布防首次轻提示",
+        "霜脊 12 塔 + 3 岗哨逐层积雪、燧火融雪暖区与天气化学联动",
+        "手机端右侧面板瘦身防换行，重做第 14 / 17 / 18 关建塔位"
+      ]
+    },
+    {
+      "version": "v1.1.4（已上线）",
+      "meta": "code 35 · 11-26",
+      "state": "done",
+      "items": [
+        "更新应用与官网新图标（Concept 3）与 2 分 18 秒实机演示片",
+        "新增 5 首大领主专属 Boss BGM，修复暂停建塔图层与音频自动播放"
+      ]
+    },
+    {
+      "version": "v1.1.3（合规与统计）",
+      "meta": "11-25",
+      "state": "done",
+      "items": [
+        "接入 TapDB + TapReview（第 6 / 12 关评价引导）与隐私合规 V3.0 弹窗",
+        "补齐在线隐私政策页链接及 OAID / GAID 合规披露"
+      ]
+    },
+    {
+      "version": "v1.1.0（大内容扩展）",
+      "meta": "11-24",
+      "state": "done",
+      "items": [
+        "新增「营地微光加护」6 条星辉天赋（随时免费重置）",
+        "补全瘴雾毒沼 14–18 关、恶劣天气实战数值惩罚与闯关制大地图"
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "outputs/glimmer-defense-1.2.0-debug.apk",
+      "desc": "v1.2.0 (code 39) 奇匠三塔 + 7 日签到 + 10 路加护 + 5 Boss 关重制正式提审包 · MD5 fbfb01bc39311e4668366a941762372d",
+      "status": "待上传提审",
+      "tag": "p0"
+    },
+    {
+      "path": "outputs/store/v1.2.0-header-1920x1080.png",
+      "desc": "v1.2.0「奇匠天工」TapTap 新版本头图（1920×1080 · 16:9，风标/鸣钟/云罐三塔主视觉）",
+      "status": "已就绪",
+      "tag": "p0"
+    },
+    {
+      "path": "outputs/store/v1.2.0-brand-1920x768.png",
+      "desc": "v1.2.0「奇匠天工」TapTap 搜索品牌专区图（1920×768 · 2.5:1，左侧暗林留白防遮挡）",
+      "status": "已就绪",
+      "tag": "p0"
+    },
+    {
+      "path": "docs/previews/all-towers-atlas.png",
+      "desc": "全 19 座建筑（15 远程塔 + 4 拦截岗哨）与 38 条专精像素素材总览图 + 57 张透明底单图（docs/previews/towers/*.png）",
+      "status": "已上传工作台",
+      "tag": "cat"
+    },
+    {
+      "path": "docs/previews/artisan-towers-showcase.png",
+      "desc": "3 座奇匠特制天气联动炮塔（风标/鸣钟/云罐）基础 + 6 专精 + 4 恶劣天气变身高清图鉴",
+      "status": "已上传工作台",
+      "tag": "cat"
+    },
+    {
+      "path": "design/weather-artisan-towers.md",
+      "desc": "3 座奇匠拓展解锁炮塔完整设计稿（风标回旋塔 / 鸣钟共鸣塔 / 云罐捕天塔 · 已落地实现）",
+      "status": "已落地实现",
+      "tag": "cat"
+    },
+    {
+      "path": "outputs/glimmer-defense-1.1.7-debug.apk",
+      "desc": "v1.1.7 (code 38) 历史版本包 · 老机型兼容 + 新手引导升级 · MD5 fbfb01bc39311e4668366a941762372d",
+      "status": "已归档",
+      "tag": "cat"
+    },
+    {
+      "path": "outputs/glimmer-defense-1.1.6-debug.apk",
+      "desc": "v1.1.6 (code 37) 历史版本包 · MD5 fbfb01bc39311e4668366a941762372d",
+      "status": "已归档",
+      "tag": "cat"
+    },
+    {
+      "path": "outputs/glimmer-defense-1.1.5-debug.apk",
+      "desc": "v1.1.5 (code 36) 历史版本包 · 38 MB · MD5 fbfb01bc39311e4668366a941762372d",
+      "status": "已归档",
+      "tag": "cat"
+    },
+    {
+      "path": "outputs/store/update-notes-v1.1.5.md",
+      "desc": "v1.1.5 提审更新日志（历史留档，可参考撰写 v1.2.0 更新日志）",
+      "status": "已归档",
+      "tag": "cat"
+    },
+    {
+      "path": "outputs/store/taptap-copy.md",
+      "desc": "TapTap 商店文案、卖点简介与素材清单（可补充 v1.2.0 19 建筑 38 专精与 7 日签到亮点）",
+      "status": "待更新至 v1.2.0",
+      "tag": "p1"
+    },
+    {
+      "path": "outputs/store/cover-1920x1080.png",
+      "desc": "新版高清宣传图（1920×1080，仅含标题、无图标、贴合像素风）+ 6 张 store-01..06 实机图",
+      "status": "已同步官网",
+      "tag": "cat"
+    },
+    {
+      "path": "outputs/store/official-guide-v1.1.5.md",
+      "desc": "官方三星通关图文攻略（含封面 + 6 张实机图）",
+      "status": "待发论坛",
+      "tag": "p1"
+    },
+    {
+      "path": "outputs/glimmer-defense-1.1.4-debug-unlocked.apk",
+      "desc": "旧版 v1.1.4 全解锁调试包（已过期）",
+      "status": "已过期",
+      "tag": "p2"
+    },
+    {
+      "path": "outputs/glimmer-defense-gameplay-v1.1.4.mp4",
+      "desc": "2 分 18 秒实机演示视频 · 20 MB",
+      "status": "已同步官网",
+      "tag": "cat"
+    },
+    {
+      "path": "outputs/glimmer-defense-fast-trailer-v1.1.5.mp4",
+      "desc": "32 秒 1920×1080 高能快剪宣传片（Boss 战曲 + 实机音效 + 落版二维码）",
+      "status": "已就绪",
+      "tag": "cat"
+    },
+    {
+      "path": "outputs/store/devlog-v1.1.5.md",
+      "desc": "首篇官方《开发者日志》（已发布：taptap.cn/moment/875459370991747843，含 4 张实机配图）",
+      "status": "已发布",
+      "tag": "cat"
+    },
+    {
+      "path": "outputs/store/xhs-post-v1.1.5.md",
+      "desc": "小红书发帖方案（3 套爆款标题 + 视频正文 + 置顶引流话术 + 新版 3:4 封面 xhs-cover-1242x1656.png）",
+      "status": "待发小红书",
+      "tag": "p1"
+    }
+  ],
+  "defaultNote": "# 《微光防线》开发与运营备忘\n\n## v1.2.0 发版提醒\n- APK：outputs/glimmer-defense-1.2.0-debug.apk（versionCode 39，MD5 fbfb01bc39311e4668366a941762372d）\n- 核心亮点：3 座奇匠拓展炮塔（风标 / 鸣钟 / 云罐）+ 本地离线 7 日签到（2/4 天领塔 + 18★）+ 10 路星辉加护（45★ 满级、老档无损返还）+ 5 大 Boss 关路线加长重制。\n- 等 v1.2.0 过审后启动 TapTap 新版本运营、官方消息推送与 500 元推荐计划。\n\n## 玩家反馈收集\n- （在这里随手记下评论区建议与 Bug）\n"
+}

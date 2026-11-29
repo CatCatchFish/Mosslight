@@ -142,6 +142,92 @@ export function drawTalentIcon(canvas: HTMLCanvasElement, id: TalentId, rank: nu
       px(12, 3, 1, 1, lit ? "#fff2b3" : "#a39162");
       break;
     }
+    case "bounty-hunter": {
+      // Golden bounty satchel + crossed arrow & glinting coins
+      px(3, 12, 10, 2, "#132020");
+      // Leather satchel
+      px(4, 5, 8, 7, "#754b2c");
+      px(5, 6, 6, 5, "#a66d3e");
+      px(5, 4, 6, 2, "#59351c");
+      px(6, 3, 4, 1, "#d8a84e");
+      // Gold clasp & spilled coins
+      px(7, 6, 2, 2, "#ffe596");
+      px(2, 9, 3, 3, "#d49830");
+      px(2, 9, 2, 1, "#ffe89e");
+      px(11, 9, 3, 3, "#e6ad3e");
+      px(12, 9, 2, 1, "#fff2bd");
+      // Sparkle star above
+      px(11, 2, 2, 2, lit ? "#ffe891" : "#b89f5c");
+      px(12, 1, 1, 4, lit ? "#fff8d4" : "#b89f5c");
+      px(10, 2, 4, 1, lit ? "#fff8d4" : "#b89f5c");
+      break;
+    }
+    case "tower-sight": {
+      // Brass spyglass / watchtower sighting reticle
+      px(3, 12, 10, 2, "#132020");
+      // Outer brass reticle ring
+      px(5, 2, 6, 1, "#c8a962");
+      px(5, 11, 6, 1, "#9a7d42");
+      px(3, 4, 1, 6, "#c8a962");
+      px(12, 4, 1, 6, "#9a7d42");
+      px(4, 3, 1, 1, "#e8cb7e");
+      px(11, 3, 1, 1, "#c8a962");
+      px(4, 10, 1, 1, "#9a7d42");
+      px(11, 10, 1, 1, "#9a7d42");
+      // Lens interior
+      px(4, 4, 8, 6, "#1b3336");
+      px(5, 4, 6, 5, "#26484b");
+      // Crosshair lines
+      px(7, 2, 2, 3, lit ? "#9ce8b2" : "#6c9c82");
+      px(7, 9, 2, 3, lit ? "#9ce8b2" : "#6c9c82");
+      px(2, 6, 3, 2, lit ? "#9ce8b2" : "#6c9c82");
+      px(11, 6, 3, 2, lit ? "#9ce8b2" : "#6c9c82");
+      // Glowing center sight dot
+      px(7, 6, 2, 2, lit ? "#e6ffe8" : "#9bd4ac");
+      px(5, 5, 1, 1, "#d8f8e8");
+      break;
+    }
+    case "fire-focus": {
+      // Rapid-fire twin fletched bolts with ember speed trails
+      px(3, 12, 10, 2, "#132020");
+      // Motion trails
+      px(1, 5, 4, 1, lit ? "#ffd591" : "#9c8168");
+      px(2, 9, 4, 1, lit ? "#ffae6e" : "#8c6d56");
+      // Upper bolt
+      px(4, 4, 7, 2, "#b86b42");
+      px(5, 4, 5, 1, "#f2a86b");
+      px(10, 3, 3, 4, "#f4d48c");
+      px(12, 4, 2, 2, "#fff5cc");
+      px(3, 3, 2, 1, "#e86e56");
+      px(3, 6, 2, 1, "#e86e56");
+      // Lower bolt
+      px(5, 8, 7, 2, "#b86b42");
+      px(6, 8, 5, 1, "#f2a86b");
+      px(11, 7, 3, 4, "#f4d48c");
+      px(13, 8, 2, 2, "#fff5cc");
+      px(4, 7, 2, 1, "#e86e56");
+      px(4, 10, 2, 1, "#e86e56");
+      break;
+    }
+    case "core-bastion": {
+      // Stone bastion parapet cradling a glowing glimmer heart crystal
+      px(3, 12, 10, 2, "#132020");
+      // Battlement stone wall
+      px(2, 9, 12, 4, "#516469");
+      px(2, 8, 3, 2, "#7b9196");
+      px(11, 8, 3, 2, "#7b9196");
+      px(3, 10, 10, 1, "#6c8187");
+      // Heart-shaped glimmer crystal above
+      px(5, 3, 2, 2, lit ? "#f28e9d" : "#a86672");
+      px(9, 3, 2, 2, lit ? "#f28e9d" : "#a86672");
+      px(4, 4, 8, 3, lit ? "#f5a2af" : "#b57480");
+      px(5, 7, 6, 2, lit ? "#e88496" : "#9c5e6a");
+      px(7, 9, 2, 1, lit ? "#d66c80" : "#884e5a");
+      // Inner heart gleam
+      px(6, 5, 4, 2, lit ? "#ffdbe0" : "#d8a8b0");
+      px(6, 4, 1, 1, "#fff5f7");
+      break;
+    }
     case "weather-ward": {
       // Hooded storm lantern deflecting snow & gale streaks
       px(4, 13, 8, 2, "#132020");
@@ -217,11 +303,16 @@ export function drawCampLanternCrest(canvas: HTMLCanvasElement, litRanks: number
 
   // Floating glimmer sparks proportional to lit ranks
   if (litRanks >= 1) px(3, 7, 1, 1, "#ffe99e");
-  if (litRanks >= 4) px(16, 6, 1, 1, "#ffe99e");
-  if (litRanks >= 8) px(4, 3, 1, 1, "#fff6cc");
-  if (litRanks >= 12) px(15, 11, 1, 1, "#ffe99e");
-  if (litRanks >= 16) {
+  if (litRanks >= 6) px(16, 6, 1, 1, "#ffe99e");
+  if (litRanks >= 12) px(4, 3, 1, 1, "#fff6cc");
+  if (litRanks >= 18) px(15, 11, 1, 1, "#ffe99e");
+  if (litRanks >= 24) {
     px(16, 3, 2, 1, "#fff6cc");
     px(2, 11, 1, 1, "#fff6cc");
+  }
+  if (totalRanks > 0 && litRanks >= totalRanks) {
+    px(9, 1, 2, 1, "#fff8d6");
+    px(3, 13, 1, 1, "#ffe07d");
+    px(16, 13, 1, 1, "#ffe07d");
   }
 }

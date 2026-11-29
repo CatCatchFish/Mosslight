@@ -1,3 +1,4 @@
+import { hasOwn } from "../engine/has-own.ts";
 import type { Facing } from "../engine/formation.ts";
 import { canvas2d } from "./canvas.ts";
 import { ORIGIN_Y, refinePixelArt, SIZE } from "./pixel-sprite.ts";
@@ -78,7 +79,26 @@ function lightAtlasFrame(ctx: CanvasRenderingContext2D, type: AtlasEnemy) {
 }
 
 export function hasEnemyAtlas(type: string): type is AtlasEnemy {
-  return Object.hasOwn(sources, type);
+  return hasOwn(sources, type);
+}
+
+function waitForImage(image: HTMLImageElement): Promise<void> {
+  if (image.complete && image.naturalWidth > 0) return Promise.resolve();
+  if (typeof image.decode === "function") {
+    return image.decode().catch(() =>
+      new Promise<void>((resolve, reject) => {
+        if (image.complete && image.naturalWidth > 0) resolve();
+        else {
+          image.addEventListener("load", () => resolve(), { once: true });
+          image.addEventListener("error", () => reject(new Error("Image load failed")), { once: true });
+        }
+      }),
+    );
+  }
+  return new Promise<void>((resolve, reject) => {
+    image.addEventListener("load", () => resolve(), { once: true });
+    image.addEventListener("error", () => reject(new Error("Image load failed")), { once: true });
+  });
 }
 
 export async function loadEnemyAtlases() {
@@ -86,7 +106,7 @@ export async function loadEnemyAtlases() {
     (Object.keys(sources) as AtlasEnemy[]).map(async (type) => {
       const image = new Image();
       image.src = sources[type];
-      await image.decode();
+      await waitForImage(image);
       sheets.set(type, image);
     }),
   );

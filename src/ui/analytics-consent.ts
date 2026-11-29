@@ -1,7 +1,7 @@
 import type { AnalyticsConsentStore } from "../platform/analytics-consent.ts";
 import type { GameAnalytics } from "../platform/analytics.ts";
 import { $, requiredChild } from "./dom.ts";
-import { openPrivacyPolicy } from "./privacy-policy.ts";
+import { renderPrivacyPolicyInto } from "./privacy-policy.ts";
 
 export function mountAnalyticsConsent(
   store: AnalyticsConsentStore,
@@ -19,17 +19,17 @@ export function mountAnalyticsConsent(
     return Promise.resolve(true);
   }
 
+  renderPrivacyPolicyInto($("analytics-consent-policy-content"));
   acknowledge.addEventListener("change", () => {
     if (acknowledge.checked) error.hidden = true;
   });
-  $("analytics-consent-policy").addEventListener("click", openPrivacyPolicy);
   return new Promise((resolve) => {
     let choosing = false;
     dialog.addEventListener("cancel", (event) => event.preventDefault());
     async function choose(allowed: boolean) {
       if (choosing) return;
       if (allowed && !acknowledge.checked) {
-        error.textContent = "请先勾选下方同意框，确认您已阅读《隐私政策》并同意收集 OAID、AndroidID 与上述数据；如不同意请选择“不同意（仅单机）”。";
+        error.textContent = "请先勾选下方同意框，确认您已阅读《微光防线》隐私政策并同意收集读取 OAID、AndroidID、GAID 等上述数据；如不同意请选择“不同意（仅单机）”。";
         error.hidden = false;
         acknowledge.focus();
         return;
@@ -59,7 +59,7 @@ export function mountAnalyticsConsent(
     agree.addEventListener("click", () => { void choose(true); });
     decline.addEventListener("click", () => { void choose(false); });
     dialog.showModal();
-    body.scrollTo(0, 0);
-    acknowledge.focus({ preventScroll: true });
+    body.scrollTop = 0;
+    body.focus({ preventScroll: true });
   });
 }

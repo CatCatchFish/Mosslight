@@ -1,8 +1,13 @@
 import { CHAPTERS, STARTER_TOWERS, unlockedTowers } from "../content/campaign.ts";
+import { artisanCheckInDay } from "../content/check-in.ts";
 import {
   ALL_BUILDINGS,
+  ARTISAN_GROUP,
+  ARTISAN_REGION,
+  ARTISAN_TOWERS,
   battleLoadout,
   BUILDING_REGION,
+  isArtisanTower,
   levelTowerOptions,
   LOADOUT_LIMIT,
   TOWERS,
@@ -14,10 +19,12 @@ import type { GameAnalytics } from "../platform/analytics.ts";
 import type { SaveStore } from "../platform/save.ts";
 import { guardPostIcon } from "../render/guards.ts";
 import { towerIcon } from "../render/tower-art.ts";
+import { mountTowerAtlas } from "./compendium.ts";
 import { $ } from "./dom.ts";
 import { icon } from "./icons.ts";
 
 type LoadoutFilter = "all" | "ranged" | "interceptor";
+type LoadoutMode = "deck" | "atlas";
 
 const DEFAULT_GLOBAL_PRESET: readonly BuildingId[] = [
   "arrow", "cannon", "frost", "ballista", "guard-post",
@@ -39,14 +46,15 @@ function buildingMeta(type: BuildingId) {
   }
   const spec = TOWERS[type];
   const paths = Object.values(spec.paths).map((p) => p.name).join(" / ");
+  const regionIdx = BUILDING_REGION[type] ?? 0;
   return {
     name: spec.name,
     role: spec.role,
     color: spec.color,
     cost: spec.tiers[0].cost,
-    category: "远程",
+    category: isArtisanTower(type) ? "奇匠" : "远程",
     paths: `四级专精：${paths}`,
-    region: CHAPTERS[BUILDING_REGION[type]] ?? CHAPTERS[0],
+    region: regionIdx === ARTISAN_REGION ? ARTISAN_GROUP : (CHAPTERS[regionIdx] ?? CHAPTERS[0]),
   };
 }
 
@@ -55,7 +63,18 @@ function drawBuildingIcon(canvas: HTMLCanvasElement, type: BuildingId, style?: L
   else towerIcon(canvas, type, null, style);
 }
 
-export function mountLoadout(save: SaveStore, audio: GameAudio, analytics: GameAnalytics) {
+export interface LoadoutController {
+  setStage(stage: Level | null): void;
+  refresh(): void;
+  open(focusBuilding?: BuildingId): void;
+}
+
+export function mountLoadout(
+  save: SaveStore,
+  audio: GameAudio,
+  analytics: GameAnalytics,
+  onOpenCheckIn?: () => void,
+): LoadoutController {
   const trigger = $("open-loadout");
   const dialog = $("loadout-dialog");
   const deck = $("loadout-deck");
@@ -65,27 +84,114 @@ export function mountLoadout(save: SaveStore, audio: GameAudio, analytics: GameA
   const apply = $("save-loadout");
   const clearButton = $("loadout-clear");
   const presetButton = $("loadout-preset");
+  const modeDeckBtn = $("loadout-mode-deck") as HTMLButtonElement;
+  const modeAtlasBtn = $("loadout-mode-atlas") as HTMLButtonElement;
+  const deckPanel = $("loadout-deck-panel");
+  const atlasPanel = $("loadout-atlas-panel");
+  const atlasBadge = $("loadout-atlas-badge");
 
   let level: Level | null = null;
   let selected: BuildingId[] = [];
   let filter: LoadoutFilter = "all";
+  let mode: LoadoutMode = "deck";
   let inspected: BuildingId = "arrow";
   let newlyUnlocked = new Set<BuildingId>();
   const cards = new Map<BuildingId, HTMLButtonElement>();
   const newBadge = $("loadout-new-badge");
 
+  const atlas = mountTowerAtlas(save, audio, analytics, () => ({
+    towerStyle: level?.towerStyle,
+    equipped: selected,
+  }), () => {
+    renderTabs();
+    renderGrid();
+    updateEditor();
+    updateTrigger();
+  }, onOpenCheckIn
+    ? () => {
+        if (dialog.open) dialog.close();
+        onOpenCheckIn();
+      }
+    : undefined, (focusBuilding) => {
+    setMode("deck");
+    filter = "all";
+    renderTabs();
+    renderGrid();
+    renderDetail(focusBuilding);
+    updateEditor();
+    requestAnimationFrame(() => {
+      cards.get(focusBuilding)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+  });
+
+  function setMode(next: LoadoutMode, focusBuilding?: BuildingId) {
+    mode = next;
+    modeDeckBtn.setAttribute("aria-selected", String(next === "deck"));
+    modeAtlasBtn.setAttribute("aria-selected", String(next === "atlas"));
+    deckPanel.hidden = next !== "deck";
+    atlasPanel.hidden = next !== "atlas";
+    atlasBadge.textContent = `${atlas.unlockedCount()}/${ALL_BUILDINGS.length}`;
+    if (next === "atlas") {
+      atlas.render(focusBuilding ?? inspected);
+    }
+  }
+
+  modeDeckBtn.addEventListener("click", () => {
+    if (mode === "deck") return;
+    audio.playUi("ui-tab");
+    setMode("deck");
+  });
+  modeAtlasBtn.addEventListener("click", () => {
+    if (mode === "atlas") return;
+    audio.playUi("ui-tab");
+    setMode("atlas", inspected);
+  });
+  dialog.addEventListener("keydown", (event) => {
+    if (mode !== "atlas") return;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      atlas.step(-1);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      atlas.step(1);
+    }
+  });
+
   function unseenUnlockedTowers(): BuildingId[] {
     const seen = new Set<BuildingId>([...STARTER_TOWERS, ...save.snapshot.seenTowers]);
-    return unlockedTowers(save.snapshot.ratings).filter((id) => !seen.has(id));
+    const unlocked = [
+      ...unlockedTowers(save.snapshot.ratings),
+      ...save.snapshot.unlockedArtisanTowers,
+    ];
+    return [...new Set(unlocked)].filter((id) => !seen.has(id));
+  }
+
+  function isFirstRunTutorial(stage: Level | null): boolean {
+    return Boolean(stage?.tutorial && !save.snapshot.ratings[stage.id]);
+  }
+
+  function editableStage(): Level | null {
+    if (!level) return null;
+    return level.tutorial ? { ...level, tutorial: undefined } : level;
   }
 
   function availablePool(): readonly BuildingId[] {
-    return level ? levelTowerOptions(level) : ALL_BUILDINGS;
+    const artisan = save.availableArtisanTowers();
+    const editable = editableStage();
+    if (editable) return levelTowerOptions(editable, artisan);
+    return ALL_BUILDINGS.filter((id) => !isArtisanTower(id) || artisan.includes(id));
   }
 
   function activeGlobalLoadout(): readonly BuildingId[] {
-    if (save.globalLoadout.length) return save.globalLoadout;
-    if (level) return battleLoadout(level, save.snapshot.loadouts[level.id]);
+    const artisan = save.availableArtisanTowers();
+    const editable = editableStage();
+    if (save.globalLoadout.length) {
+      if (editable) return save.globalLoadout;
+      const pool = new Set<BuildingId>(availablePool());
+      const valid = save.globalLoadout.filter((id) => pool.has(id));
+      return valid.length ? valid : DEFAULT_GLOBAL_PRESET;
+    }
+    if (editable) return battleLoadout(editable, save.snapshot.loadouts[editable.id], artisan);
     return DEFAULT_GLOBAL_PRESET;
   }
 
@@ -94,8 +200,14 @@ export function mountLoadout(save: SaveStore, audio: GameAudio, analytics: GameA
     trigger.disabled = false;
     const count = $("loadout-total");
     const global = save.globalLoadout;
+    const artisan = save.availableArtisanTowers();
     if (level) {
-      const effective = battleLoadout(level, global.length ? global : save.snapshot.loadouts[level.id]);
+      const activeLevel = isFirstRunTutorial(level) ? level : editableStage()!;
+      const effective = battleLoadout(
+        activeLevel,
+        global.length ? global : save.snapshot.loadouts[level.id],
+        artisan,
+      );
       count.textContent = `${effective.length}/${LOADOUT_LIMIT}`;
     } else {
       count.textContent = `${(global.length ? global : DEFAULT_GLOBAL_PRESET).length}/${LOADOUT_LIMIT}`;
@@ -217,9 +329,12 @@ export function mountLoadout(save: SaveStore, audio: GameAudio, analytics: GameA
   function renderGrid() {
     grid.replaceChildren();
     cards.clear();
-    const visible = availablePool().filter((type) =>
-      filter === "all" ? true : filter === "interceptor" ? isGuardPostId(type) : !isGuardPostId(type),
-    );
+    const visible = availablePool()
+      .filter((type) =>
+        filter === "all" ? true : filter === "interceptor" ? isGuardPostId(type) : !isGuardPostId(type),
+      )
+      // Array.sort is stable, so the authored order stays intact within each region.
+      .sort((a, b) => (BUILDING_REGION[a] ?? 0) - (BUILDING_REGION[b] ?? 0));
     for (const type of visible) {
       const meta = buildingMeta(type);
       const isNew = newlyUnlocked.has(type);
@@ -243,8 +358,17 @@ export function mountLoadout(save: SaveStore, audio: GameAudio, analytics: GameA
       region.className = "loadout-region-tag";
       region.style.setProperty("--region", meta.region.color);
       region.textContent = meta.region.short;
+      const isTrial =
+        isArtisanTower(type) &&
+        save.snapshot.artisanTrialArmed.includes(type) &&
+        !save.snapshot.unlockedArtisanTowers.includes(type);
       topRow.append(name, region);
-      if (isNew) {
+      if (isTrial) {
+        const trialBadge = document.createElement("span");
+        trialBadge.className = "loadout-card-trial";
+        trialBadge.textContent = "试玩1局";
+        topRow.append(trialBadge);
+      } else if (isNew) {
         const badge = document.createElement("span");
         badge.className = "loadout-card-new";
         badge.textContent = "新解锁";
@@ -287,24 +411,78 @@ export function mountLoadout(save: SaveStore, audio: GameAudio, analytics: GameA
       grid.append(button);
       cards.set(type, button);
     }
+
+    // Surface locked Artisan towers directly at the end of the loadout grid as preview/trial entries
+    if (filter !== "interceptor") {
+      const ownedOrArmed = new Set<BuildingId>(availablePool());
+      const lockedArtisans = ARTISAN_TOWERS.filter((id) => !ownedOrArmed.has(id));
+      for (const type of lockedArtisans) {
+        const meta = buildingMeta(type);
+        const checkInDay = artisanCheckInDay(type);
+        const trialUsed = save.snapshot.artisanTrialUsed.includes(type);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "loadout-card artisan-locked";
+        button.style.setProperty("--tower-color", meta.color);
+
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 56;
+        canvas.setAttribute("aria-hidden", "true");
+        drawBuildingIcon(canvas, type, level?.towerStyle);
+
+        const label = document.createElement("span");
+        label.className = "loadout-card-body";
+        const topRow = document.createElement("span");
+        topRow.className = "loadout-card-top";
+        const name = document.createElement("strong");
+        name.textContent = meta.name;
+        const lockTag = document.createElement("span");
+        lockTag.className = "loadout-card-locked-tag";
+        lockTag.textContent = checkInDay !== null
+          ? `签到第${checkInDay}天`
+          : trialUsed
+            ? "敬请期待"
+            : "免费试玩";
+        topRow.append(name, lockTag);
+
+        const detailLine = document.createElement("small");
+        detailLine.className = "loadout-card-meta";
+        detailLine.innerHTML = `<span class="loadout-role">${checkInDay !== null ? "奇匠 · 可抢先试玩" : trialUsed ? "奇匠 · 试玩已体验" : "奇匠 · 可免费试玩 1 局"}</span><span class="loadout-cost">${icon("coin")}${meta.cost}</span>`;
+        label.append(topRow, detailLine);
+
+        const mark = document.createElement("span");
+        mark.className = "loadout-mark";
+        mark.setAttribute("aria-hidden", "true");
+        mark.textContent = trialUsed ? "图谱" : "试玩";
+        button.append(canvas, label, mark);
+
+        button.addEventListener("click", () => {
+          audio.playUi("ui-tab");
+          setMode("atlas", type);
+        });
+        button.addEventListener("mouseenter", () => renderDetail(type));
+        grid.append(button);
+      }
+    }
   }
 
   function updateCards() {
     const count = selected.length;
     const pool = availablePool();
+    const firstTutorial = isFirstRunTutorial(level);
     $("loadout-stage").textContent = level
-      ? level.tutorial
-        ? `第 ${level.id} 关「${level.name}」 · 教学固定编队`
+      ? firstTutorial
+        ? `第 ${level.id} 关「${level.name}」 · 首次教学固定编队`
         : `第 ${level.id} 关「${level.name}」 · 本关开放 ${pool.length} 座炮塔`
-      : `全局出战编队 · 已展示全部 ${ALL_BUILDINGS.length} 座炮塔`;
+      : `全局出战编队 · 已开放 ${pool.length} 座炮塔`;
     const newInPool = pool.filter((type) => newlyUnlocked.has(type));
     $("loadout-count").textContent = `已编入 ${count} / ${LOADOUT_LIMIT}`;
     $("loadout-help").textContent = count === 0
       ? "请至少编入 1 座炮塔。"
       : newInPool.length > 0
         ? `新解锁：${newInPool.map((id) => buildingMeta(id).name).join("、")}，点按卡片即可编入队列。`
-        : level?.tutorial
-          ? "第 01 关使用固定教学编队，此处修改将用于后续关卡。"
+        : firstTutorial
+          ? "第 01 关首次游玩使用固定教学编队，此处修改将用于后续关卡。"
           : count === LOADOUT_LIMIT
             ? "编队已满，点按上方槽位或已选卡片移出后再替换。"
             : "点按下方炮塔卡片即可编入或移出。";
@@ -334,32 +512,48 @@ export function mountLoadout(save: SaveStore, audio: GameAudio, analytics: GameA
   });
 
   presetButton.addEventListener("click", () => {
-    selected = level
-      ? levelTowerOptions(level).slice(0, LOADOUT_LIMIT)
+    const editable = editableStage();
+    selected = editable
+      ? levelTowerOptions(editable, save.availableArtisanTowers()).slice(0, LOADOUT_LIMIT)
       : [...DEFAULT_GLOBAL_PRESET];
     audio.playUi("ui-preset");
     updateEditor();
   });
 
-  trigger.addEventListener("click", () => {
+  function openDialog(focusBuilding?: BuildingId) {
     audio.playUi("ui-open");
     newlyUnlocked = new Set(unseenUnlockedTowers());
-    selected = level
-      ? battleLoadout(level, activeGlobalLoadout())
+    const editable = editableStage();
+    selected = editable
+      ? battleLoadout(editable, activeGlobalLoadout(), save.availableArtisanTowers())
       : [...activeGlobalLoadout()].slice(0, LOADOUT_LIMIT);
     filter = "all";
     renderTabs();
     renderGrid();
-    const firstNew = availablePool().find((id) => newlyUnlocked.has(id));
-    renderDetail(firstNew ?? selected[0] ?? availablePool()[0] ?? "arrow");
+    const pool = availablePool();
+    const focused =
+      focusBuilding && pool.includes(focusBuilding)
+        ? focusBuilding
+        : pool.find((id) => newlyUnlocked.has(id)) ?? selected[0] ?? pool[0] ?? "arrow";
+    renderDetail(focused);
     updateEditor();
-    dialog.showModal();
-  });
+    setMode("deck");
+    if (!dialog.open) dialog.showModal();
+    if (focusBuilding && cards.has(focusBuilding)) {
+      requestAnimationFrame(() => {
+        cards.get(focusBuilding)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      });
+    }
+  }
+
+  trigger.addEventListener("click", () => openDialog());
 
   apply.addEventListener("click", () => {
     if (!selected.length) return;
     audio.playUi("ui-confirm");
     save.setGlobalLoadout(selected);
+    save.markTowersSeen(selected);
+    for (const id of selected) newlyUnlocked.delete(id);
     analytics.logEvent("loadout_save", {
       stage_id: level?.id ?? "global", tower_count: selected.length,
     });
@@ -367,8 +561,23 @@ export function mountLoadout(save: SaveStore, audio: GameAudio, analytics: GameA
     dialog.close();
   });
 
-  return (stage: Level | null) => {
-    level = stage;
-    updateTrigger();
+  return {
+    setStage(stage: Level | null) {
+      level = stage;
+      updateTrigger();
+    },
+    refresh() {
+      updateTrigger();
+      if (dialog.open) {
+        newlyUnlocked = new Set(unseenUnlockedTowers());
+        renderTabs();
+        renderGrid();
+        updateEditor();
+        if (mode === "atlas") atlas.render(inspected);
+      }
+    },
+    open(focusBuilding?: BuildingId) {
+      openDialog(focusBuilding);
+    },
   };
 }

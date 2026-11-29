@@ -1,4 +1,5 @@
 import { muzzleOffset } from "./turrets.ts";
+import { drawArtisanEffect } from "./artisan-tower-art.ts";
 import { isAirborne } from "../engine/enemy-abilities.ts";
 import { QUILL_FLIGHT } from "../engine/guards.ts";
 import type { GuardQuill } from "../engine/guards.ts";
@@ -579,6 +580,7 @@ export function drawEffect(ctx: CanvasRenderingContext2D, effect: Effect, reduce
   const ramCharge = kind === "enemy-windup" && effect.enemy === "ram";
   const weirCharge = kind === "enemy-windup" && effect.enemy === "weir-turtle";
   if (kind === "pop" && t < 0.5) return;
+  if (drawArtisanEffect(ctx, effect, reducedMotion)) return;
   ctx.save();
   const hitY = y * CELL + impactOffset(effect.airborne);
   if (kind === "net-capture") {

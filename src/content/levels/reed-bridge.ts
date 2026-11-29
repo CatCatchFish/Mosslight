@@ -154,7 +154,7 @@ export const REED_BRIDGE: Level = {
     { kind: "fish-trap", at: [18, 11] },
     { kind: "skiff", at: [10, 11] },
     { kind: "birdhouse", at: [8, 16] },
-    { kind: "lily-bell", at: [21, 14] },
+    { kind: "lily-bell", at: [17, 11] },
   ],
   devices: [
     { kind: "log-roll", at: [21, 7], from: [21, 8], to: [13, 8] },

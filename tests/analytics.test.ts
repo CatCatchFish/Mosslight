@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   ANALYTICS_CONSENT_KEY,
@@ -166,4 +167,30 @@ test("unconfigured and failed SDK states stay silent without breaking the game f
   assert.equal(failed.calls.some((call) => call.method === "initialize"), false);
   assert.equal(failed.calls.some((call) => call.method === "event"), false);
   assert.equal(second.configurationError, true);
+});
+
+test("first-launch consent dialog embeds full privacy policy inline with explicit OAID disclosure", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const consentScript = readFileSync(new URL("../src/ui/analytics-consent.ts", import.meta.url), "utf8");
+  const policy = readFileSync(new URL("../docs/privacy-policy.html", import.meta.url), "utf8");
+
+  const dialogMatch = html.match(/<dialog id="analytics-consent-dialog"[\s\S]*?<\/dialog>/);
+  assert.ok(dialogMatch, "consent dialog must exist in index.html");
+  const dialogHtml = dialogMatch[0];
+
+  assert.match(dialogHtml, /id="analytics-consent-policy-content"/);
+  assert.doesNotMatch(dialogHtml, /id="analytics-consent-policy"/);
+  assert.match(dialogHtml, /OAID/);
+  assert.match(dialogHtml, /不同意（仅单机）/);
+  assert.match(dialogHtml, /同意并启用/);
+
+  assert.match(consentScript, /renderPrivacyPolicyInto/);
+  assert.doesNotMatch(consentScript, /openPrivacyPolicy/);
+
+  assert.match(policy, /OAID（开放匿名设备标识符/);
+  assert.match(policy, /com\.taptap\.sdk:tap-core/);
+  assert.match(policy, /com\.taptap\.sdk:tap-themislite/);
+  assert.match(policy, /收集目的/);
+  assert.match(policy, /收集方式/);
+  assert.match(policy, /收集范围/);
 });

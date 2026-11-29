@@ -1,5 +1,6 @@
 import { paintSaltCaster, paintSporeCaster } from "./mire-expansion-art.ts";
 import type { SporePose } from "./mire-expansion-art.ts";
+import { paintChimeBelfry, paintCloudJar, paintWindVane } from "./artisan-tower-art.ts";
 import type { TowerId } from "../engine/types.ts";
 import { diamond, drawNetMesh, linePixels } from "./animation.ts";
 import { headingVector } from "../engine/formation.ts";
@@ -100,6 +101,18 @@ interface SpecializationArt {
 }
 
 export const SPECIALIZATION_ART: Record<TowerId, Readonly<Record<string, SpecializationArt>>> = {
+  "wind-vane": {
+    "twin-gale": { body: (r, p) => paintWindVane(r, p, "twin-gale"), animate() {} },
+    "reaper-vane": { body: (r, p) => paintWindVane(r, p, "reaper-vane"), animate() {} },
+  },
+  "chime-belfry": {
+    "echo-bell": { body: (r, p) => paintChimeBelfry(r, p, "echo-bell"), animate() {} },
+    "beacon-bell": { body: (r, p) => paintChimeBelfry(r, p, "beacon-bell"), animate() {} },
+  },
+  "cloud-jar": {
+    "chain-jars": { body: (r, p) => paintCloudJar(r, p, "chain-jars"), animate() {} },
+    "pressure-jar": { body: (r, p) => paintCloudJar(r, p, "pressure-jar"), animate() {} },
+  },
   "salt-caster": {
     "thick-glaze": { body: (r, p) => paintSaltCaster(r, p, 4, "thick-glaze"), animate() {} },
     "salt-rain": { body: (r, p) => paintSaltCaster(r, p, 4, "salt-rain"), animate() {} },

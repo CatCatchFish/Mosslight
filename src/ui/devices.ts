@@ -30,6 +30,7 @@ export function mountBattleDevices(
   let selected: DevicePreview = null;
   const confirm = (target: Exclude<DevicePreview, null>, commit: () => boolean) => {
     if (game.paused || game.ended) return;
+    if (typeof target === "number") setHint(target, false);
     if (selected !== target) selected = target;
     else if (commit()) selected = null;
     sync();
@@ -119,6 +120,12 @@ export function mountBattleDevices(
       binding.dockButton.setAttribute("aria-label", title);
     }
   }
+  function setHint(index: number, active: boolean) {
+    const binding = bindings[index];
+    if (!binding) return;
+    binding.pin.classList.toggle("device-hint-pulse", active);
+    binding.dockButton.classList.toggle("device-hint-pulse", active);
+  }
   return {
     get preview() { return selected; },
     cancel() {
@@ -127,6 +134,7 @@ export function mountBattleDevices(
       sync();
       return true;
     },
+    setHint,
     sync,
   };
 }

@@ -1,10 +1,35 @@
 import { facingFor, headingFor, planFormation } from "./formation.ts";
 import type { Arrival } from "./formation.ts";
+import { hasOwn } from "./has-own.ts";
 import { ENEMIES } from "../content/enemies.ts";
 import { resolveTalentEffects } from "../content/talents.ts";
 import type { TalentEffects, TalentLevels } from "../content/talents.ts";
 import { battleLoadout, TOWERS } from "../content/towers.ts";
-import type { WeatherPreset } from "../content/weather.ts";
+import { WEATHER } from "../content/weather.ts";
+import type { WeatherId, WeatherPreset } from "../content/weather.ts";
+import {
+  applyWeatherSynergy,
+  EMBER_WARM_ZONE_RADIUS,
+  isSnowWeather,
+  isTowerWarmedByEmber,
+  towerWeatherRange,
+  towerWeatherRate,
+  weatherChainDecay,
+  weatherFocusTuning,
+} from "./weather-synergy.ts";
+import {
+  checkOilZoneIgnition,
+  isEnemyInWetJarZone,
+  launchBoomerang,
+  stepBoomerangs,
+  stepPendingChimeEchoes,
+  stepWeatherJarsAndZones,
+  triggerChimeRing,
+  tryPlaceWeatherJar,
+  type ArtisanHost,
+} from "./artisan-towers.ts";
+import { triggerSceneryEffect } from "./scenery-effects.ts";
+import type { SceneryEffectState } from "./scenery-effects.ts";
 import { createRoute, dist2, isInTunnel, key, lowerTrackPoints } from "./route.ts";
 import { applySlow, blockHeavyHit, canNet, groundWithNet, enemyPace, enemyTurned, exposedDamageFactor, interruptVent, isAirborne, isBurrowing, isStaggered, spendScreen, staggerEnemy, updateEnemyActions } from "./enemy-abilities.ts";
 import { beaconTargets, boomHolds, DEVICES, devicePace, deviceSweepHits } from "./devices.ts";
@@ -15,6 +40,7 @@ import { applySalt, boardMirePassenger, dropMirePassenger, MIRE_SKILL_ENEMIES, m
   raiseMudShield, stepMireSkills, syncMirePassenger } from "./mire-rules.ts";
 import type {
   BattlePhase,
+  BoomerangBlade,
   Building,
   BuildingId,
   ChainPoint,
@@ -24,6 +50,7 @@ import type {
   EnemyId,
   GuardPostId,
   Level,
+  PendingChimeEcho,
   Projectile,
   Point,
   Route,
@@ -32,6 +59,8 @@ import type {
   Tower,
   TowerStats,
   TowerId,
+  WeatherJar,
+  WeatherZone,
 } from "./types.ts";
 
 export const TOWER_RESALE_PERCENT = 60;
@@ -43,6 +72,7 @@ export const TRACK_SWITCH_RETURN = 4;
 export function supportsTargetPriority(tower: Pick<Tower, "type" | "path">) {
   return tower.type === "ballista" || tower.type === "prism" || tower.type === "cannon" ||
     tower.type === "hail-mortar" || tower.type === "glaze-lance" || tower.type === "salt-caster" || tower.type === "spore-caster" ||
+    tower.type === "wind-vane" ||
     (tower.type === "arrow" && tower.path === "sniper");
 }
 
@@ -84,11 +114,12 @@ export class DefenseGame {
   gold = 0;
   health = 0;
   kills = 0;
+  weatherId: WeatherId = "clear";
   weatherTowerRate = 1;
   weatherTowerRange = 1;
   weatherEnemySpeed = 1;
   weatherEnemyArmor = 1;
-  readonly talents: TalentEffects;
+  talents: TalentEffects;
   coreHit = -Infinity;
   breachingBoss: EnemyId | null = null;
   wave = 0;
@@ -98,11 +129,17 @@ export class DefenseGame {
   towers = new Map<number, Tower>();
   readonly guardPosts = new Map<number, GuardPost>();
   readonly devices: readonly DeviceState[];
+  private readonly sceneryStates: readonly SceneryEffectState[];
   enemies: Enemy[] = [];
   encountered = new Set<EnemyId>();
   effects: Effect[] = [];
   projectiles: Projectile[] = [];
   readonly guardQuills: GuardQuill[] = [];
+  readonly blades: BoomerangBlade[] = [];
+  readonly pendingEchoes: PendingChimeEcho[] = [];
+  readonly weatherJars: WeatherJar[] = [];
+  readonly weatherZones: WeatherZone[] = [];
+  private nextJarId = 1;
   private deployments = new Map<string, Deployment>();
   private readonly guardPaths = new Map<GuardPostId, ReturnType<typeof guardPathfinder>>();
   private readonly griffinCanLand?: (point: Point) => boolean;
@@ -111,12 +148,18 @@ export class DefenseGame {
   phase: BattlePhase = "ready";
   pending = new Map<string, PendingEntry>();
 
-  constructor(level: Level, selection?: readonly BuildingId[], talents?: TalentLevels) {
+  constructor(
+    level: Level,
+    selection?: readonly BuildingId[],
+    talents?: TalentLevels,
+    extraAvailable?: readonly BuildingId[],
+  ) {
     this.level = level;
     this.talents = resolveTalentEffects(talents);
     this.shallows = new Set(level.shallows?.map(point => key(...point)));
-    this.loadout = battleLoadout(level, selection);
+    this.loadout = battleLoadout(level, selection, extraAvailable);
     this.devices = (level.devices ?? []).map((spec) => ({ spec, usedAt: -Infinity, struck: new Set() }));
+    this.sceneryStates = (level.scenery ?? []).map(() => ({ usedAt: -Infinity, uses: 0 }));
     this.routes = Object.fromEntries(
       level.entries.map((entry) => [entry.id, createRoute(entry.route, level.tunnels)]),
     );
@@ -136,10 +179,15 @@ export class DefenseGame {
     }
     this.reset();
   }
-  reset() {
+  get maxHealth() {
+    return this.level.health + this.talents.coreHealthBonus;
+  }
+  reset(talents?: TalentLevels) {
+    if (talents !== undefined) this.talents = resolveTalentEffects(talents);
     this.gold = Math.round(this.level.gold * this.talents.startingGoldFactor);
-    this.health = this.level.health;
+    this.health = this.maxHealth;
     this.kills = 0;
+    this.weatherId = "clear";
     this.weatherTowerRate = 1;
     this.weatherTowerRange = 1;
     this.weatherEnemySpeed = 1;
@@ -158,11 +206,20 @@ export class DefenseGame {
       device.usedAt = -Infinity;
       device.struck.clear();
     }
+    for (const state of this.sceneryStates) {
+      state.usedAt = -Infinity;
+      state.uses = 0;
+    }
     this.enemies = [];
     this.encountered = new Set();
     this.effects = [];
     this.projectiles = [];
     this.guardQuills.length = 0;
+    this.blades.length = 0;
+    this.pendingEchoes.length = 0;
+    this.weatherJars.length = 0;
+    this.weatherZones.length = 0;
+    this.nextJarId = 1;
     this.deployments.clear();
     this.revision++;
     this.prepare();
@@ -274,7 +331,11 @@ export class DefenseGame {
     return !this.paused && this.phase === "active" && this.deviceCooldown(index) === 0;
   }
 
-  applyWeather(preset: Pick<WeatherPreset, "towerRate" | "towerRange" | "enemySpeed" | "enemyArmor">) {
+  applyWeather(preset: Pick<WeatherPreset, "towerRate" | "towerRange" | "enemySpeed" | "enemyArmor">, weatherId?: WeatherId) {
+    const resolved = weatherId ??
+      (Object.entries(WEATHER).find(([, entry]) => entry === preset)?.[0] as WeatherId | undefined) ??
+      "clear";
+    this.weatherId = resolved;
     const ward = this.talents.weatherMitigation;
     const rawRate = preset.towerRate ?? 1;
     const rawRange = preset.towerRange ?? 1;
@@ -313,6 +374,30 @@ export class DefenseGame {
     }
     this.revision++;
     return true;
+  }
+
+  interactScenery(index: number, options?: { cabinLit?: boolean }) {
+    if (this.paused || this.phase !== "active") return { triggered: false };
+    const landmark = this.level.scenery?.[index];
+    const state = this.sceneryStates[index];
+    if (!landmark || !state) return { triggered: false };
+    const result = triggerSceneryEffect({
+      landmark,
+      state,
+      time: this.time,
+      enemies: this.enemies,
+      towers: this.towers,
+      guardPosts: this.guardPosts,
+      effects: this.effects,
+      cabinLit: options?.cabinLit,
+      addGold: (amount) => {
+        this.gold += amount;
+      },
+      breakTowerIce: (tower) => this.breakTowerIce(tower),
+      applySpore: (enemy, spore) => this.applySpore(enemy, spore),
+    });
+    if (result.triggered) this.revision++;
+    return result;
   }
   get hasBuildings() {
     return this.towers.size > 0 || this.guardPosts.size > 0;
@@ -403,6 +488,12 @@ export class DefenseGame {
       launchHeading: 6,
       builtAt: this.paused ? undefined : this.time,
     });
+    if (type === "ember" && isSnowWeather(this.weatherId)) {
+      const r2 = EMBER_WARM_ZONE_RADIUS ** 2;
+      for (const other of this.towers.values()) {
+        if (other.frost && dist2(x, y, other.x, other.y) <= r2) this.breakTowerIce(other);
+      }
+    }
     this.completeConstruction(plot, stats.cost, spec.color);
     return true;
   }
@@ -458,7 +549,7 @@ export class DefenseGame {
       const { base, upgrade } = GUARD_BUILDINGS[post.type];
       const cost = base.cost + (post.tier >= 2 ? upgrade.cost : 0)
         + (post.branch ? GUARD_BRANCHES[post.branch].cost + (post.tier === 4 ? GUARD_MASTERIES[post.branch].cost : 0) : 0);
-      return Math.floor(cost * TOWER_RESALE_PERCENT / 100);
+      return Math.floor(cost * this.talents.sellRefundRate);
     }
     const tower = this.towers.get(index);
     if (!tower || tower.frost) return null;
@@ -477,6 +568,9 @@ export class DefenseGame {
       this.guardPosts.delete(index);
     } else {
       this.towers.delete(index);
+      for (let i = this.weatherJars.length - 1; i >= 0; i--) {
+        if (this.weatherJars[i].plotIndex === index) this.weatherJars.splice(i, 1);
+      }
       this.projectiles = this.projectiles.filter((shot) =>
         shot.age >= shot.releaseDelay || shot.x !== building.x || shot.y !== building.y);
     }
@@ -491,14 +585,14 @@ export class DefenseGame {
     const tower = this.buildingAt(index);
     if (!tower || this.ended) return false;
     if (isGuardPost(tower)) {
-      if (path !== undefined && !Object.hasOwn(GUARD_BRANCHES, path)) return false;
+      if (path !== undefined && !hasOwn(GUARD_BRANCHES, path)) return false;
       return this.upgradeGuardPost(tower, path as GuardBranch | undefined);
     }
     if (tower.frost || tower.tier >= this.maxTowerTier) return false;
     const spec = TOWERS[tower.type];
     const next = tower.tier === 1 || tower.tier === 2
       ? path === undefined ? spec.tiers[tower.tier] : undefined
-      : path && Object.hasOwn(spec.paths, path) ? spec.paths[path] : undefined;
+      : path && hasOwn(spec.paths, path) ? spec.paths[path] : undefined;
     if (!next || this.gold < next.cost) return false;
     if (this.paused) {
       tower.previous = undefined;
@@ -541,6 +635,7 @@ export class DefenseGame {
         const slots = ability.targets - towers.filter(([, tower]) => tower.frost).length;
         if (slots <= 0) continue;
         const targets = towers.filter(([, tower]) => !tower.frost &&
+          !isTowerWarmedByEmber(tower, this.towers.values(), this.weatherId) &&
           dist2(tower.x, tower.y, enemy.x, enemy.y) <= ability.radius ** 2)
           .sort(([, a], [, b]) => dist2(a.x, a.y, enemy.x, enemy.y) - dist2(b.x, b.y, enemy.x, enemy.y))
           .slice(0, slots);
@@ -557,7 +652,8 @@ export class DefenseGame {
         if (enemy.action?.phase !== "active") {
           let frozeAny = false;
           for (const [plot, tower] of enemy.iceTargets) {
-            if (this.towers.get(plot) !== tower || tower.frost) continue;
+            if (this.towers.get(plot) !== tower || tower.frost ||
+              isTowerWarmedByEmber(tower, this.towers.values(), this.weatherId)) continue;
             tower.frost = { source: enemy, frozenAt: this.time, taps: 0, lastTap: -Infinity };
             tower.focus = undefined;
             this.projectiles = this.projectiles.filter((shot) => shot.age >= shot.releaseDelay ||
@@ -631,7 +727,8 @@ export class DefenseGame {
     }
     tower.fired = this.time;
     tower.launchHeading = tower.heading;
-    tower.cooldown = stats.interval / Math.max(.35, this.weatherTowerRate);
+    const effectiveRate = towerWeatherRate(tower, this.towers.values(), this.weatherId, this.weatherTowerRate) * this.talents.towerRateFactor;
+    tower.cooldown = stats.interval / Math.max(.35, effectiveRate);
   }
   private damage(enemy: Enemy, stats: Omit<TowerStats, "cost" | "range" | "interval">, strength = 1, projectile?: Projectile["kind"], source?: Point) {
     if (enemy.carriedBy) return;
@@ -740,12 +837,42 @@ export class DefenseGame {
       }
     }
   }
+  private artisanHost(): ArtisanHost {
+    const self = this;
+    return {
+      get time() { return self.time; },
+      get weatherId() { return self.weatherId; },
+      allRoutes: this.allRoutes,
+      towers: this.towers,
+      enemies: this.enemies,
+      effects: this.effects,
+      blades: this.blades,
+      pendingEchoes: this.pendingEchoes,
+      weatherJars: this.weatherJars,
+      weatherZones: this.weatherZones,
+      get nextJarId() { return self.nextJarId; },
+      set nextJarId(v: number) { self.nextJarId = v; },
+      damageEnemy: (enemy, stats, strength = 1, source, kind) => {
+        this.damage(enemy, stats, strength, kind, source);
+      },
+      crackFrozenTower: (tower) => {
+        if (!tower.frost) return;
+        tower.frost.taps++;
+        tower.frost.lastTap = this.time;
+        if (tower.frost.taps >= FROST_THAW_TAPS) this.breakTowerIce(tower);
+        else this.effects.push({ kind: "tower-crack", x: tower.x, y: tower.y, color: "#cdf4ff", life: .34, total: .34 });
+      },
+    };
+  }
+
   private applyChain(origin: Enemy, stats: TowerStats, kind: TowerId) {
     if (!stats.chain) return [];
     const seen = new Set([origin]);
     const arcs: [ChainPoint, ChainPoint][] = [];
     let source = origin;
-    for (let jump = 0; jump < stats.chain.jumps; jump++) {
+    const extraWetJump = kind === "storm" && isEnemyInWetJarZone(origin, this.weatherZones) ? 1 : 0;
+    const maxJumps = stats.chain.jumps + extraWetJump;
+    for (let jump = 0; jump < maxJumps; jump++) {
       let closest: Enemy | null = null;
       let distance = stats.chain.range ** 2;
       for (const next of this.enemies) {
@@ -761,7 +888,7 @@ export class DefenseGame {
         [source.x, source.y, isAirborne(source)],
         [closest.x, closest.y, isAirborne(closest)],
       ]);
-      this.damage(closest, stats, Math.pow(0.78, jump + 1), kind, [source.x, source.y]);
+      this.damage(closest, stats, Math.pow(weatherChainDecay(kind, this.weatherId), jump + 1), kind, [source.x, source.y]);
       seen.add(closest);
       source = closest;
     }
@@ -814,6 +941,9 @@ export class DefenseGame {
         this.damage(enemy, stats, 1, shot.kind, [shot.x, shot.y]);
       };
       if (available) impact(target);
+      if (shot.kind === "cannon" || shot.kind === "ember") {
+        checkOilZoneIgnition(this.artisanHost(), shot.tx, shot.ty);
+      }
       const arcs = available && stats.chain ? this.applyChain(target, stats, shot.kind) : undefined;
       if (stats.splash) {
         for (const enemy of this.enemies) {
@@ -929,6 +1059,22 @@ export class DefenseGame {
       this.returnSwitchGuard();
     if (this.phase !== "active") {
       this.stepGuards([], dt);
+      // Allow Cloud-Jar towers to pre-lay weather jars on road segments during prep/intermission.
+      if (this.towers.size) {
+        const host = this.artisanHost();
+        for (const [plotIndex, tower] of this.towers) {
+          tower.lastWeather = this.weatherId;
+          if (tower.type !== "cloud-jar" || tower.frost) continue;
+          tower.cooldown = Math.max(0, tower.cooldown - dt);
+          if (tower.cooldown > 0) continue;
+          const stats = applyWeatherSynergy(tower.type, towerStats(tower), this.weatherId);
+          const effectiveRange = towerWeatherRange(tower, stats, this.weatherId, this.weatherTowerRange, this.time) * this.talents.towerRangeFactor;
+          if (tryPlaceWeatherJar(host, plotIndex, tower, stats, effectiveRange)) {
+            const effectiveRate = towerWeatherRate(tower, this.towers.values(), this.weatherId, this.weatherTowerRate) * this.talents.towerRateFactor;
+            tower.cooldown = stats.interval / Math.max(.35, effectiveRate);
+          }
+        }
+      }
       return;
     }
     this.spawnArrivals();
@@ -1067,6 +1213,10 @@ export class DefenseGame {
       return;
     }
     this.advanceProjectiles(dt);
+    const artisanHost = this.artisanHost();
+    stepBoomerangs(artisanHost, dt);
+    stepPendingChimeEchoes(artisanHost);
+    stepWeatherJarsAndZones(artisanHost, dt);
     const bursted = new Set<Enemy>();
     const bloomed = new Set<Enemy>();
     let propagated = true;
@@ -1151,7 +1301,7 @@ export class DefenseGame {
       if (enemy.hp > 0) return true;
       dropMirePassenger(enemy);
       const reward = ENEMIES[enemy.type].reward;
-      if (reward) this.gold += Math.max(1, Math.round(reward * (this.level.killRewardScale ?? 1)));
+      if (reward) this.gold += Math.max(1, Math.round(reward * (this.level.killRewardScale ?? 1) * this.talents.killRewardFactor));
       this.kills++;
       const duration = ENEMIES[enemy.type].boss ? 0.76 : 0.5;
       this.effects.push({
@@ -1168,7 +1318,8 @@ export class DefenseGame {
       return false;
     });
     const litTargets = beaconTargets(this.devices, this.enemies, this.time);
-    for (const tower of this.towers.values()) {
+    for (const [plotIndex, tower] of this.towers) {
+      tower.lastWeather = this.weatherId;
       if (tower.frost) {
         if (tower.frost.source.hp > 0) {
           if (tower.frost.taps && this.time - tower.frost.lastTap > FROST_TAP_GAP) {
@@ -1182,7 +1333,30 @@ export class DefenseGame {
       }
       tower.cooldown = Math.max(0, tower.cooldown - dt);
       const stats = towerStats(tower);
-      const effectiveRange = stats.range * this.weatherTowerRange;
+      const effectiveRange = towerWeatherRange(tower, stats, this.weatherId, this.weatherTowerRange, this.time) * this.talents.towerRangeFactor;
+
+      if (tower.type === "cloud-jar") {
+        if (tower.cooldown <= 0) {
+          const jarStats = applyWeatherSynergy(tower.type, stats, this.weatherId);
+          if (tryPlaceWeatherJar(artisanHost, plotIndex, tower, jarStats, effectiveRange)) {
+            const effectiveRate = towerWeatherRate(tower, this.towers.values(), this.weatherId, this.weatherTowerRate) * this.talents.towerRateFactor;
+            tower.cooldown = jarStats.interval / Math.max(.35, effectiveRate);
+          }
+        }
+        continue;
+      }
+
+      if (tower.type === "chime-belfry") {
+        if (tower.cooldown <= 0) {
+          const chimeStats = applyWeatherSynergy(tower.type, stats, this.weatherId);
+          if (triggerChimeRing(artisanHost, plotIndex, tower, chimeStats, effectiveRange)) {
+            const effectiveRate = towerWeatherRate(tower, this.towers.values(), this.weatherId, this.weatherTowerRate) * this.talents.towerRateFactor;
+            tower.cooldown = chimeStats.interval / Math.max(.35, effectiveRate);
+          }
+        }
+        continue;
+      }
+
       const inRange = (enemy: Enemy) => enemy.hp > 0 && !enemy.escaped && !enemy.carriedBy && !isInTunnel(enemy) &&
         dist2(enemy.x, enemy.y, tower.x, tower.y) <= effectiveRange ** 2;
       const held = tower.focus?.target;
@@ -1224,12 +1398,24 @@ export class DefenseGame {
       if (spec.tracks && this.time - tower.fired >= spec.flight[0] && Math.abs(dx) + Math.abs(dy) > 0.08)
         tower.heading = headingFor(dx, dy);
       if (tower.cooldown > 0) continue;
-      let shotStats = stats;
-      if (stats.focus && tower.focus) {
+      let shotStats = applyWeatherSynergy(tower.type, stats, this.weatherId);
+      if (shotStats.focus && tower.focus) {
         tower.focus.since ??= this.time;
-        const charge = Math.min(1, (this.time - tower.focus.since) / stats.focus.seconds);
-        shotStats = { ...stats, damage: Math.round(stats.damage * (1 + stats.focus.bonus * charge)),
-          armorBonus: charge === 1 ? stats.focus.armor : undefined, chain: charge === 1 ? stats.chain : undefined };
+        const focusTuning = weatherFocusTuning(tower.type, this.weatherId);
+        const focusSeconds = Math.max(0.25, shotStats.focus.seconds * focusTuning.durationScale);
+        const charge = Math.min(1, (this.time - tower.focus.since) / focusSeconds);
+        const maxBonus = shotStats.focus.bonus + focusTuning.bonusAdd;
+        shotStats = { ...shotStats, damage: Math.round(shotStats.damage * (1 + maxBonus * charge)),
+          armorBonus: charge === 1 ? shotStats.focus.armor : undefined, chain: charge === 1 ? shotStats.chain : undefined };
+      }
+      if (tower.type === "wind-vane") {
+        const boomStats = applyWeatherSynergy(tower.type, stats, this.weatherId);
+        launchBoomerang(artisanHost, plotIndex, tower, target, boomStats, effectiveRange);
+        tower.fired = this.time;
+        tower.launchHeading = tower.heading;
+        const effectiveRate = towerWeatherRate(tower, this.towers.values(), this.weatherId, this.weatherTowerRate) * this.talents.towerRateFactor;
+        tower.cooldown = boomStats.interval / Math.max(.35, effectiveRate);
+        continue;
       }
       const volley = stats.split && second ? new Set<Enemy>() : undefined;
       this.fire(tower, target, shotStats, false, volley);
@@ -1240,6 +1426,8 @@ export class DefenseGame {
     );
     if (!this.pending.size && deployed && !this.enemies.length && !this.guardQuills.length) {
       this.projectiles.length = 0;
+      this.blades.length = 0;
+      this.pendingEchoes.length = 0;
       const openingSupplies = this.wave <= 2 ? 20 : 0;
       this.gold += 25 + this.wave * 5 + openingSupplies;
       for (const post of this.guardPosts.values()) matureGriffins(post, this.wave, this.time);

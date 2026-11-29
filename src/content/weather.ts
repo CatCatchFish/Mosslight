@@ -39,6 +39,7 @@ export interface WeatherPreset {
   readonly label: string;
   readonly desc: string;
   readonly effectSummary?: string;
+  readonly synergySummary?: string;
   readonly severity: WeatherSeverity;
   readonly accent: string;
   readonly cue?: WeatherCueKind;
@@ -72,8 +73,9 @@ export const WEATHER = {
   },
   gale: {
     label: "林涛疾风",
-    desc: "狂风卷动密林，炮塔射速略降，怪物借风提速",
+    desc: "狂风卷动密林，炮塔射速略降，怪物借风提速；弩箭与重弩可借风增程增伤",
     effectSummary: "射速 -8% · 怪速 +7%",
+    synergySummary: "弩箭/重弩/缚网借风增程增伤",
     severity: "severe",
     accent: "#b5d976",
     cue: "gust",
@@ -87,7 +89,7 @@ export const WEATHER = {
   },
   mist: {
     label: "河雾",
-    desc: "薄雾轻笼水岸",
+    desc: "薄雾轻笼水岸，远处苇丛若隐若现",
     severity: "calm",
     accent: "#9fe6c9",
     tint: "#bfd9d108",
@@ -96,7 +98,7 @@ export const WEATHER = {
   },
   rain: {
     label: "细雨",
-    desc: "细雨斜洒河湾",
+    desc: "细雨斜洒河湾，水面泛起细密涟漪",
     severity: "moderate",
     accent: "#8fd0ee",
     tint: "#223f5e1c",
@@ -109,8 +111,9 @@ export const WEATHER = {
   },
   downpour: {
     label: "大雨",
-    desc: "骤雨倾泻，炮塔射速略降，怪物顺水加快",
+    desc: "骤雨倾泻，炮塔射速略降，怪物顺水加快；雷鸣塔触发湿润感电",
     effectSummary: "射速 -7% · 怪速 +6%",
+    synergySummary: "雷鸣塔湿润感电 +1 跳",
     severity: "severe",
     accent: "#72bdf2",
     cue: "thunder",
@@ -128,8 +131,9 @@ export const WEATHER = {
   },
   thunderstorm: {
     label: "雷暴倾盆",
-    desc: "狂风暴雨席卷渡口，炮塔射速下降，怪物移速提升",
+    desc: "狂风暴雨席卷渡口，炮塔射速下降，怪物移速提升；雷鸣塔触发强效湿润感电",
     effectSummary: "射速 -11% · 怪速 +8%",
+    synergySummary: "雷鸣塔湿润感电 +2 跳",
     severity: "severe",
     accent: "#8bd0ff",
     cue: "thunder",
@@ -149,7 +153,7 @@ export const WEATHER = {
   },
   dust: {
     label: "沙尘",
-    desc: "干风卷起矿道浮尘",
+    desc: "干风卷起矿道浮尘，岩壁间砂砾轻扬",
     severity: "moderate",
     accent: "#e8be84",
     tint: "#d2a16c0f",
@@ -159,8 +163,9 @@ export const WEATHER = {
   },
   sandstorm: {
     label: "风沙蔽日",
-    desc: "黄沙遮蔽视野，炮塔射程缩短，怪物借尘减伤",
+    desc: "黄沙遮蔽视野，炮塔射程缩短，怪物借尘减伤；弩箭与重弩不受风沙遮蔽且借风增伤",
     effectSummary: "射程 -9% · 怪减伤 7%",
+    synergySummary: "弩箭/重弩/缚网破沙增程增伤",
     severity: "severe",
     accent: "#f3b469",
     cue: "gust",
@@ -174,8 +179,9 @@ export const WEATHER = {
   },
   emberStorm: {
     label: "熔烬风暴",
-    desc: "热浪夹杂炉灰翻涌，炮塔射速下降，怪物躁动提速并略微减伤",
+    desc: "热浪夹杂炉灰翻涌，炮塔射速下降，怪物躁动提速并略微减伤；燧火与火炮可借炉灰助燃",
     effectSummary: "射速 -10% · 怪速 +8% · 怪减伤 4%",
+    synergySummary: "燧火强化灼烧 · 火炮附带余烬",
     severity: "severe",
     accent: "#ff9b5e",
     cue: "gust",
@@ -195,22 +201,22 @@ export const WEATHER = {
     accent: "#c5ecff",
     towerRate: 0.95,
     particles: { style: "snow", count: 40, wind: 7, fall: 16, color: "#f7feff", opacity: 0.86, scale: 1.15 },
-    accumulation: { max: 0.18, rate: 0.0032, melt: 0.006 },
   },
   snowSquall: {
     label: "阵雪",
-    desc: "阵雪压桥，景物积雪加厚，炮塔射速下降",
+    desc: "阵雪压桥，寒风渐紧，炮塔射速略微放缓",
     severity: "moderate",
     accent: "#a5dcff",
     towerRate: 0.82,
     particles: { style: "snow", count: 64, wind: 22, fall: 26, color: "#f7feff", opacity: 0.9, scale: 1.28 },
     windStreaks: { count: 6, speed: 84, angle: 0.18, color: "#eef8ff", opacity: 0.16, length: 30 },
-    accumulation: { max: 0.46, rate: 0.011, melt: 0.012 },
+    accumulation: { max: 0.38, rate: 0.026, melt: 0.018 },
   },
   blizzard: {
     label: "暴风雪",
-    desc: "暴雪封锁雪线，炮塔射速明显下降，怪物借风雪减伤",
+    desc: "暴雪封锁雪线，炮塔射速明显下降，怪物借风雪减伤；燧火暖区可免邻塔被冰封并减半寒罚，冰系塔碎冰增伤",
     effectSummary: "射速 -30% · 怪减伤 6%",
+    synergySummary: "燧火融雪暖区免冰封 · 冰系碎冰增伤",
     severity: "severe",
     accent: "#8fd4ff",
     cue: "blizzard",
@@ -219,11 +225,11 @@ export const WEATHER = {
     vignette: { color: "#0b1c2e", opacity: 0.1 },
     particles: { style: "snow", count: 92, wind: 46, fall: 48, color: "#f9feff", opacity: 0.92, scale: 1.42 },
     windStreaks: { count: 12, speed: 126, angle: 0.24, color: "#f0f9ff", opacity: 0.22, length: 42 },
-    accumulation: { max: 0.76, rate: 0.022, melt: 0.012 },
+    accumulation: { max: 1.0, rate: 0.055, melt: 0.022 },
   },
   crystalHaze: {
     label: "晶雾",
-    desc: "淡紫晶尘在雾中浮动",
+    desc: "淡紫晶尘在雾中浮动，微光折映栈桥",
     severity: "moderate",
     accent: "#dbb4ef",
     tint: "#c49bd415",
@@ -241,8 +247,9 @@ export const WEATHER = {
   },
   toxicStorm: {
     label: "剧毒瘴暴",
-    desc: "酸风毒孢席卷沼泽，炮塔射速下降，怪物更耐打且加快",
+    desc: "酸风毒孢席卷沼泽，炮塔射速下降，怪物更耐打且加快；孢匣与盐釉塔借瘴暴催发强效扩散",
     effectSummary: "射速 -10% · 怪减伤 8% · 怪速 +6%",
+    synergySummary: "孢匣多跳远播 · 盐釉扩圈破甲",
     severity: "severe",
     accent: "#bef567",
     cue: "miasma",

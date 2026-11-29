@@ -1,5 +1,9 @@
 import type { GameAudio } from "../platform/audio.ts";
-import type { ReviewPromptController, TapReviewResult } from "../platform/review.ts";
+import {
+  reviewPromptCopyFor,
+  type ReviewPromptController,
+  type TapReviewResult,
+} from "../platform/review.ts";
 import type { SaveStore } from "../platform/save.ts";
 import { $ } from "./dom.ts";
 import { openPrivacyPolicy } from "./privacy-policy.ts";
@@ -11,6 +15,10 @@ export function mountReviewPrompt(
   waitForHandoff: () => Promise<boolean> = async () => true,
 ) {
   const dialog = $("review-dialog");
+  const kicker = $("review-kicker");
+  const title = $("review-title");
+  const lead = $("review-lead");
+  const detail = $("review-detail");
   const later = $("review-later");
   const open = $("review-open");
   const status = $("review-status");
@@ -72,6 +80,13 @@ export function mountReviewPrompt(
       save.snapshot.reviewOpened,
     );
     if (!stageId) return false;
+    const copy = reviewPromptCopyFor(stageId);
+    kicker.textContent = copy.kicker;
+    title.textContent = copy.title;
+    lead.textContent = copy.lead;
+    detail.textContent = copy.body;
+    open.textContent = copy.confirmLabel;
+    later.textContent = copy.laterLabel;
     save.markReviewPrompted(stageId);
     status.hidden = true;
     status.textContent = "";

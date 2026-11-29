@@ -80,7 +80,7 @@ export const ENEMIES: Readonly<Record<EnemyId, EnemySpec>> = {
     armored: true,
     name: "裂谷领主",
     soundFamily: "boss",
-    hp: 1250,
+    hp: 1950,
     speed: 0.77,
     reward: 48,
     leak: 0,
@@ -350,8 +350,8 @@ export const ENEMIES: Readonly<Record<EnemyId, EnemySpec>> = {
   "slag-colossus": {
     name: "熔轨巨擘",
     soundFamily: "boss",
-    hp: 2800,
-    speed: 0.90,
+    hp: 4700,
+    speed: 0.82,
     reward: 85,
     leak: 0,
     color: "#f2a15a",
@@ -438,7 +438,7 @@ export const ENEMIES: Readonly<Record<EnemyId, EnemySpec>> = {
   "frost-moose": {
     name: "凛冬麋王",
     soundFamily: "crystal",
-    hp: 2300,
+    hp: 4100,
     speed: 0.79,
     reward: 102,
     leak: 0,
@@ -446,7 +446,7 @@ export const ENEMIES: Readonly<Record<EnemyId, EnemySpec>> = {
     pace: 4.0,
     boss: true,
     slowResistance: 0.36,
-    ability: { kind: "freeze-towers", cooldown: 7.5, initialDelay: 2, windup: 0.9, active: 0.48, radius: 4.8, targets: 2 },
+    ability: { kind: "freeze-towers", cooldown: 8.5, initialDelay: 2, windup: 0.9, active: 0.48, radius: 4.8, targets: 2 },
     note: "蓄起霜光后冰封附近炮塔，连点炮塔 4 次可敲碎冰层。横扫前会低头蓄力，扫中的拦截单位会立即倒下。突围即败。",
   },
   "reed-newt": {
@@ -606,7 +606,7 @@ export const ENEMIES: Readonly<Record<EnemyId, EnemySpec>> = {
     note: "盘根挂灯的沼泽古树小领主，会顿足摇枝从泥下唤出两只沼枝树精助战。趁它扎根吟唱时集火压制，莫让树精成群结阵。突围即败。",
   },
   "mire-matriarch": {
-    name: "腐冠瘴母", soundFamily: "frog", hp: 3600, speed: .74, reward: 48, leak: 6, boss: true,
+    name: "腐冠瘴母", soundFamily: "frog", hp: 5800, speed: .74, reward: 48, leak: 6, boss: true,
     color: "#b79ad2", pace: 4.1, armored: true, armorFactor: .84, slowResistance: .3,
     note: "背负腐菌伞冠的毒沼母体，会扎根孵出活体孢囊。孢囊存活时持续为她治疗，击破孢囊则炸伤近处魔物；断绝供养后再集火。突围即败。",
   },
@@ -617,7 +617,7 @@ export const ENEMIES: Readonly<Record<EnemyId, EnemySpec>> = {
     note: "腐冠瘴母孵出的活体菌囊，会为她供养。击破时喷出毒孢，伤害附近敌人；拖得越久，援手越多。",
   },
   "sluice-dragon": {
-    name: "沉堤泽蛟", soundFamily: "boss", hp: 5000, speed: .78, reward: 54, leak: 7, boss: true,
+    name: "沉堤泽蛟", soundFamily: "boss", hp: 8400, speed: .78, reward: 54, leak: 7, boss: true,
     color: "#8ad0bc", pace: 5.2, armored: true, armorFactor: .75, slowResistance: .32,
     note: "抬闸前沿道路预警，泥潮推退地面拦截单位。露闸时可集火，半血后的泥潮会分两路先后冲来。突围即败。",
   },

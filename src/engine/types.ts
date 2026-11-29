@@ -1,12 +1,15 @@
-import type { WeatherPlan } from "../content/weather.ts";
+import type { WeatherId, WeatherPlan } from "../content/weather.ts";
 import type { BattlefieldDevice } from "./devices.ts";
 import type { Facing, Heading } from "./formation.ts";
 import type { Guard, GuardPost } from "./guards.ts";
 
 export type Point = readonly [x: number, y: number];
+export type ArtisanTowerId = "wind-vane" | "chime-belfry" | "cloud-jar";
 export type TowerId =
   | "arrow" | "cannon" | "frost" | "ember" | "storm" | "ballista" | "net" | "prism"
-  | "hail-mortar" | "glaze-lance" | "salt-caster" | "spore-caster";
+  | "hail-mortar" | "glaze-lance" | "salt-caster" | "spore-caster"
+  | ArtisanTowerId;
+export type ArtisanWeatherForm = "plain" | "wind" | "wet" | "ember" | "frost" | "miasma";
 export type GuardPostId = "guard-post" | "griffin-roost" | "frost-kennel" | "reed-post";
 export type BuildingId = TowerId | GuardPostId;
 export type EnemyId =
@@ -55,6 +58,42 @@ export interface TowerStats {
   readonly armorBonus?: number;
   readonly net?: { readonly seconds: number; readonly cooldown: number; readonly spread?: number };
   readonly focus?: { readonly seconds: number; readonly bonus: number; readonly armor?: number };
+  readonly boomerang?: {
+    readonly width: number;
+    readonly count?: number;
+    readonly spreadAngle?: number;
+    readonly hoverSeconds?: number;
+    readonly hoverTicks?: number;
+    readonly hoverDamage?: number;
+    readonly extraRange?: number;
+    readonly windSlow?: { readonly factor: number; readonly duration: number };
+    readonly waterSplash?: { readonly radius: number; readonly ratio: number };
+    readonly frostReturnChilled?: number;
+    readonly miasmaShred?: { readonly armor: number; readonly duration: number };
+  };
+  readonly chime?: {
+    readonly radius: number;
+    readonly auraRadius: number;
+    readonly hasteBonus: number;
+    readonly beatCycle: number;
+    readonly bigDamage: number;
+    readonly knockback: number;
+    readonly bossExpose: { readonly multiplier: number; readonly duration: number };
+    readonly doubleEcho?: { readonly delay: number; readonly damage: number; readonly knockback: number };
+    readonly weatherMitigation?: number;
+    readonly windRangeFixSeconds?: number;
+    readonly shockExpose?: { readonly multiplier: number; readonly duration: number };
+    readonly thawIce?: boolean;
+    readonly dotDetonateRatio?: number;
+  };
+  readonly jar?: {
+    readonly maxJars: number;
+    readonly triggerRadius: number;
+    readonly blastRadius: number;
+    readonly zoneDuration: number;
+    readonly chainRadius?: number;
+    readonly hitsAir?: boolean;
+  };
 }
 
 export interface Specialization extends TowerStats {
@@ -256,6 +295,10 @@ export interface Tower {
   builtAt?: number;
   upgradedAt?: number;
   previous?: { tier: 1 | 2 | 3 | 4; path: string | null };
+  /** Artisan tower runtime state */
+  chimeBeat?: number;
+  chimeWindFixUntil?: number;
+  lastWeather?: WeatherId;
 }
 export type Building = Tower | GuardPost;
 
@@ -337,6 +380,9 @@ export interface Enemy {
   carriedBy?: Enemy;
   passenger?: Enemy;
   egg?: Enemy;
+  knockbackResistUntil?: number;
+  iceSlipped?: boolean;
+  artisanExpose?: { until: number; multiplier: number };
 }
 
 interface Location {
@@ -372,7 +418,9 @@ export interface Effect extends Location {
     | "antler-sweep" | "tower-freeze" | "tower-crack" | "tower-thaw"
     | "mire-tide-warning" | "mire-tide" | "mire-tide-break" | "mire-drag" | "mire-shell-warning" | "mire-shell" | "mire-hatch" | "mire-brace" | "mire-summon"
     | "mire-bloom" | "mire-bloom-burst"
-    | "burn-ignite" | "spore-burst" | "spore-spread";
+    | "burn-ignite" | "spore-burst" | "spore-spread"
+    | "wind-splash" | "chime-wave" | "chime-big" | "chime-dot-pop"
+    | "jar-throw" | "jar-blast" | "jar-oil-flare" | "jar-slip";
   readonly path?: string | null;
   readonly enemy?: EnemyId;
   readonly post?: GuardPostId;
@@ -383,6 +431,82 @@ export interface Effect extends Location {
   readonly radius?: number;
   readonly pathPoints?: readonly Point[];
   readonly arcs?: readonly (readonly [ChainPoint, ChainPoint])[];
+  readonly form?: ArtisanWeatherForm;
   life: number;
   readonly total: number;
+}
+
+export interface BoomerangBlade {
+  readonly plotIndex: number;
+  readonly path: string | null;
+  readonly originX: number;
+  readonly originY: number;
+  readonly endX: number;
+  readonly endY: number;
+  x: number;
+  y: number;
+  readonly speed: number;
+  readonly width: number;
+  readonly form: ArtisanWeatherForm;
+  readonly color: string;
+  readonly stats: TowerStats;
+  phase: "out" | "hover" | "back";
+  progress: number;
+  hoverAge: number;
+  hoverTicksDone: number;
+  spin: number;
+  readonly hitOut: Set<Enemy>;
+  readonly hitBack: Set<Enemy>;
+}
+
+export interface PendingChimeEcho {
+  readonly plotIndex: number;
+  readonly x: number;
+  readonly y: number;
+  readonly at: number;
+  readonly radius: number;
+  readonly damage: number;
+  readonly knockback: number;
+  readonly bossExpose: { readonly multiplier: number; readonly duration: number };
+  readonly color: string;
+}
+
+export interface WeatherJar {
+  readonly id: number;
+  readonly plotIndex: number;
+  readonly path: string | null;
+  readonly x: number;
+  readonly y: number;
+  readonly form: ArtisanWeatherForm;
+  readonly color: string;
+  readonly damage: number;
+  readonly triggerRadius: number;
+  readonly blastRadius: number;
+  readonly zoneDuration: number;
+  readonly chainRadius?: number;
+  readonly hitsAir?: boolean;
+  readonly placedAt: number;
+  detonateAt?: number;
+  chainBoost?: boolean;
+}
+
+export interface JarBubble {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  popped: boolean;
+}
+
+export interface WeatherZone {
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+  readonly form: ArtisanWeatherForm;
+  readonly color: string;
+  readonly startedAt: number;
+  until: number;
+  readonly total: number;
+  oilFlared: boolean;
+  readonly bubbles?: JarBubble[];
 }

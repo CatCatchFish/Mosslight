@@ -629,11 +629,11 @@ test("stage 17 matriarch finale erupts three pods and falls to a fully developed
   type DamageTower = keyof typeof paths;
   const plan: readonly (readonly [number, DamageTower])[] = [
     [0, "glaze-lance"], [1, "hail-mortar"], [2, "spore-caster"], [3, "salt-caster"],
-    [4, "glaze-lance"], [8, "hail-mortar"],
-    [9, "glaze-lance"], [10, "hail-mortar"], [11, "spore-caster"],
-    [12, "glaze-lance"], [13, "spore-caster"], [14, "salt-caster"],
-    [15, "glaze-lance"], [16, "hail-mortar"], [17, "salt-caster"],
-    [26, "glaze-lance"],
+    [6, "glaze-lance"], [7, "hail-mortar"], [8, "spore-caster"],
+    [13, "glaze-lance"], [14, "spore-caster"], [15, "salt-caster"],
+    [19, "glaze-lance"], [20, "hail-mortar"], [21, "salt-caster"],
+    [22, "glaze-lance"], [23, "hail-mortar"], [24, "salt-caster"],
+    [25, "glaze-lance"],
   ];
   game.gold = 30_000;
   for (const [plot, type] of plan) {
@@ -671,21 +671,21 @@ test("stage 18 finale earns three stars with full mire and frost new-tower roste
     "18",
     ["hail-mortar", "spore-caster", "salt-caster", "glaze-lance", "reed-post"],
     [
-      [0, "reed-post"], [1, "glaze-lance"], [4, "hail-mortar"], [5, "salt-caster"],
-      [6, "spore-caster"], [10, "reed-post"], [2, "glaze-lance"],
+      [3, "reed-post"], [4, "glaze-lance"], [6, "hail-mortar"], [7, "salt-caster"],
+      [8, "spore-caster"], [5, "reed-post"], [1, "glaze-lance"],
     ],
     [
-      [0], [1], [4], [5], [6], [2], [10],
-      [1], [4], [5], [2], [6],
-      [1, "skewer"], [4, "avalanche"], [5, "thick-glaze"], [0, "fixed-bank"], [0],
-      [2, "skewer"], [6, "burst-spores"], [10, "mud-patrol"], [10],
-      [3, "glaze-lance"], [3], [3], [3, "skewer"],
-      [7, "salt-caster"], [7], [7], [7, "salt-rain"],
-      [20, "spore-caster"], [20], [20], [20, "parasitic-spores"],
-      [14, "glaze-lance"], [14], [14], [14, "skewer"],
-      [8, "hail-mortar"], [8], [8], [8, "avalanche"],
-      [9, "glaze-lance"], [9], [9], [9, "skewer"],
-      [19, "salt-caster"], [19], [19], [19, "thick-glaze"],
+      [3], [4], [6], [7], [8], [1], [5],
+      [4], [6], [7], [1], [8],
+      [4, "skewer"], [6, "avalanche"], [7, "thick-glaze"], [3, "fixed-bank"], [3],
+      [1, "skewer"], [8, "burst-spores"], [5, "mud-patrol"], [5],
+      [0, "glaze-lance"], [0], [0], [0, "skewer"],
+      [2, "salt-caster"], [2], [2], [2, "salt-rain"],
+      [9, "spore-caster"], [9], [9], [9, "parasitic-spores"],
+      [10, "glaze-lance"], [10], [10], [10, "skewer"],
+      [14, "hail-mortar"], [14], [14], [14, "avalanche"],
+      [19, "glaze-lance"], [19], [19], [19, "skewer"],
+      [24, "salt-caster"], [24], [24], [24, "thick-glaze"],
       [13, "glaze-lance"], [13], [13], [13, "skewer"],
     ],
   );

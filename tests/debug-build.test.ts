@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { STAGES, unlockedThroughIndex } from "../src/content/campaign.ts";
-import { spentStars, TALENTS, totalStarsEarned } from "../src/content/talents.ts";
+import { MAX_TALENT_STARS, spentStars, TALENTS, totalStarsEarned } from "../src/content/talents.ts";
 import type { TalentLevels } from "../src/content/talents.ts";
 import {
   DEBUG_CLEAR_RATINGS,
@@ -47,7 +47,7 @@ test("debug unlocks keep the production save untouched", async () => {
   save.setTalents(maxed);
   await save.settled();
 
-  assert.equal(spentStars(save.snapshot.talents), 50);
+  assert.equal(spentStars(save.snapshot.talents), MAX_TALENT_STARS);
   assert.equal(spentStars(save.snapshot.talents), spentStars(maxed));
   assert.equal(backend.data.get(SAVE_KEY), original);
   assert.notEqual(backend.data.get(DEBUG_SAVE_KEY), original);

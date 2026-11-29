@@ -1,4 +1,5 @@
 import { facingFor } from "../engine/formation.ts";
+import { hasOwn } from "../engine/has-own.ts";
 import type { Facing } from "../engine/formation.ts";
 import { guardBraceReady, guardUnitStats } from "../engine/guards.ts";
 import type { Guard, GuardBranch, GuardPost } from "../engine/guards.ts";
@@ -37,7 +38,7 @@ export const MIRE_PAINTERS = {
 export type MireEnemy = keyof typeof MIRE_PAINTERS;
 
 export function isMireEnemy(type: EnemyId): type is MireEnemy {
-  return Object.hasOwn(MIRE_PAINTERS, type);
+  return hasOwn(MIRE_PAINTERS, type);
 }
 
 export const MIRE_SCALES: Record<MireEnemy, number> = {

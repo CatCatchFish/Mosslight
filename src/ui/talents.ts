@@ -1,4 +1,8 @@
 import {
+  allTalentsMaxed,
+  hasUpgradeableTalent,
+  MAX_TALENT_RANKS,
+  MAX_TALENT_STARS,
   spentStars,
   TALENTS,
   totalStarsEarned,
@@ -12,7 +16,12 @@ import { $ } from "./dom.ts";
 
 const ROMAN = ["I", "II", "III"] as const;
 
-export function mountTalents(save: SaveStore, audio: GameAudio, analytics: GameAnalytics) {
+export interface TalentsController {
+  refresh(): void;
+  open(onClose?: () => void): void;
+}
+
+export function mountTalents(save: SaveStore, audio: GameAudio, analytics: GameAnalytics): TalentsController {
   const trigger = $("open-talents");
   const dialog = $("talents-dialog") as HTMLDialogElement;
   const grid = $("talents-grid");
@@ -22,14 +31,20 @@ export function mountTalents(save: SaveStore, audio: GameAudio, analytics: GameA
   const availablePill = $("talents-available-pill");
   const rankCount = $("talents-rank-count");
   const progressFill = $("talents-progress-fill");
+  const tip = $("talents-tip");
 
-  const maxTotalRanks = TALENTS.reduce((sum, spec) => sum + spec.costs.length, 0);
+  const maxTotalRanks = MAX_TALENT_RANKS;
   let lastUpgraded: TalentId | null = null;
 
   function starBudget() {
-    const earned = totalStarsEarned(save.snapshot.ratings);
+    const stageStars = totalStarsEarned(save.snapshot.ratings);
+    const checkInStars = save.checkInStars();
+    const earned = stageStars + checkInStars;
     const spent = spentStars(save.snapshot.talents);
-    return { earned, spent, available: Math.max(0, earned - spent) };
+    const available = Math.max(0, earned - spent);
+    const maxedAll = allTalentsMaxed(save.snapshot.talents);
+    const canUpgrade = hasUpgradeableTalent(save.snapshot.talents, earned);
+    return { stageStars, checkInStars, earned, spent, available, maxedAll, canUpgrade };
   }
 
   function totalLitRanks() {
@@ -39,20 +54,42 @@ export function mountTalents(save: SaveStore, audio: GameAudio, analytics: GameA
   }
 
   function updateTrigger() {
-    const { earned, available } = starBudget();
+    const { earned, available, maxedAll, canUpgrade } = starBudget();
     const badge = $("talents-total");
+    if (maxedAll) {
+      badge.textContent = "已满";
+      trigger.classList.remove("has-unspent");
+      trigger.classList.add("is-maxed");
+      return;
+    }
+    trigger.classList.remove("is-maxed");
     badge.textContent = available > 0 ? `★${available}` : earned > 0 ? `★0` : "";
-    trigger.classList.toggle("has-unspent", available > 0);
+    trigger.classList.toggle("has-unspent", canUpgrade);
   }
 
   function render() {
-    const { earned, spent, available } = starBudget();
+    const { stageStars, checkInStars, earned, spent, available, maxedAll } = starBudget();
     const litRanks = totalLitRanks();
     const current = save.snapshot.talents;
 
-    summary.textContent = `累计星数 ★ ${earned} · 已投入 ★ ${spent}`;
-    availablePill.textContent = `★ ${available} 可用`;
-    availablePill.classList.toggle("empty", available === 0);
+    summary.textContent =
+      checkInStars > 0
+        ? `关卡 ★ ${stageStars} + 签到 ★ ${checkInStars} · 已投入 ★ ${spent}/${MAX_TALENT_STARS}`
+        : `累计星辉 ★ ${earned} · 已投入 ★ ${spent}/${MAX_TALENT_STARS}`;
+    if (maxedAll) {
+      availablePill.textContent = "已全部满级";
+      availablePill.classList.remove("empty");
+      availablePill.classList.add("maxed-all");
+      tip.textContent =
+        available > 0
+          ? `全部 ${TALENTS.length} 项加护已圆满（盈余 ★ ${available}），不再提示加点，随时可重置。`
+          : `全部 ${TALENTS.length} 项加护已圆满，随时可重置。`;
+    } else {
+      availablePill.textContent = `★ ${available} 可用`;
+      availablePill.classList.toggle("empty", available === 0);
+      availablePill.classList.remove("maxed-all");
+      tip.textContent = `通关与每日签到均可获星辉，满级共需 ★ ${MAX_TALENT_STARS}，随时可免费重置。`;
+    }
     rankCount.textContent = `已点亮 ${litRanks} / ${maxTotalRanks} 阶`;
     progressFill.style.width = `${Math.round((litRanks / maxTotalRanks) * 100)}%`;
     drawCampLanternCrest(crest, litRanks, maxTotalRanks);
@@ -157,11 +194,22 @@ export function mountTalents(save: SaveStore, audio: GameAudio, analytics: GameA
     lastUpgraded = null;
   }
 
-  trigger.addEventListener("click", () => {
+  let closeCallback: (() => void) | null = null;
+  dialog.addEventListener("close", () => {
+    updateTrigger();
+    const cb = closeCallback;
+    closeCallback = null;
+    cb?.();
+  });
+
+  function open(onClose?: () => void) {
+    closeCallback = onClose ?? null;
     audio.playUi("ui-open");
     render();
-    dialog.showModal();
-  });
+    if (!dialog.open) dialog.showModal();
+  }
+
+  trigger.addEventListener("click", () => open());
 
   resetButton.addEventListener("click", () => {
     if (spentStars(save.snapshot.talents) === 0) return;
@@ -174,5 +222,5 @@ export function mountTalents(save: SaveStore, audio: GameAudio, analytics: GameA
   });
 
   updateTrigger();
-  return updateTrigger;
+  return { refresh: updateTrigger, open };
 }

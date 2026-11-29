@@ -371,32 +371,40 @@ export function drawScenerySnow(
   time: number,
   still: boolean,
 ) {
-  if (snow <= .01) return;
-  const thickness = .7 + snow * 9;
-  const snowColor = "#eef9fb";
+  if (snow <= .02) return;
+  const heavy = Math.max(0, (snow - 0.35) / 0.65);
+  const thickness = 1.0 + snow * 2.4 + heavy * 1.4;
+  const snowShadow = "#b4d5e3";
+  const snowColor = "#eef9fc";
+  const snowBright = "#ffffff";
+  const cap = (x: number, y: number, w: number, h: number) => {
+    box(ctx, x, y + h * 0.65, w, Math.max(0.75, h * 0.5), snowShadow);
+    box(ctx, x, y, w, Math.max(0.9, h * 0.8), snowColor);
+    if (w >= 4) box(ctx, x + 1, y - 0.3, w - 2, Math.max(0.65, h * 0.4), snowBright);
+  };
   ctx.save();
-  ctx.globalAlpha = Math.min(.95, .3 + snow * 1.2);
+  ctx.globalAlpha = Math.min(.96, .35 + snow * .65);
   for (const landmark of level.scenery ?? []) {
     const x = landmark.at[0] * CELL + 8;
     const y = landmark.at[1] * CELL + 11;
     if (landmark.kind === "cabin") {
-      box(ctx, x - 4, y - 15 - thickness, 8, thickness, snowColor);
-      box(ctx, x - 10, y - 10 - thickness * .55, 6, thickness * .55, snowColor);
-      box(ctx, x + 4, y - 10 - thickness * .55, 6, thickness * .55, snowColor);
+      cap(x - 4.5, y - 15 - thickness, 9, thickness);
+      cap(x - 10.5, y - 10 - thickness * .62, 6.5, thickness * .62);
+      cap(x + 4, y - 10 - thickness * .62, 6.5, thickness * .62);
     } else if (landmark.kind === "ruins") {
-      box(ctx, x - 9, y - 14 - thickness * .55, 6, thickness * .55, snowColor);
-      box(ctx, x + 3, y - 9 - thickness * .45, 6, thickness * .45, snowColor);
-      box(ctx, x - 10, y - 3 - thickness * .32, 17, thickness * .32, "#e7f4f6");
+      cap(x - 9, y - 14 - thickness * .65, 6.5, thickness * .65);
+      cap(x + 3, y - 9 - thickness * .55, 6.5, thickness * .55);
+      cap(x - 10, y - 3 - thickness * .42, 17, thickness * .42);
     } else if (landmark.kind === "floe") {
-      box(ctx, x - 8, y - 5 - thickness * .35, 16, thickness * .35, snowColor);
+      cap(x - 8, y - 5 - thickness * .45, 16, thickness * .45);
     } else if (landmark.kind === "skiff") {
-      box(ctx, x - 8, y - 7 - thickness * .3, 16, thickness * .3, "#e7f4f6");
+      cap(x - 8, y - 7 - thickness * .4, 16, thickness * .4);
     } else if (landmark.kind === "ice-chime") {
-      box(ctx, x - 7, y - 19 - thickness * .5, 14, thickness * .5, snowColor);
+      cap(x - 7.5, y - 19 - thickness * .65, 15, thickness * .65);
     } else if (landmark.kind === "snow-lantern") {
-      box(ctx, x - 4.5, y - 9 - thickness * .7, 9, thickness * .7, snowColor);
+      cap(x - 5, y - 9 - thickness * .8, 10, thickness * .8);
     } else {
-      box(ctx, x - 4, y - 12 - thickness * .4, 8, thickness * .4, "#e7f4f6");
+      cap(x - 4.5, y - 12 - thickness * .5, 9, thickness * .5);
     }
   }
   for (const bridge of level.bridges ?? []) {
@@ -405,13 +413,17 @@ export function drawScenerySnow(
     const start = (vertical ? Math.min(y, ty) : Math.min(x, tx)) * CELL + 2;
     const end = (vertical ? Math.max(y, ty) : Math.max(x, tx)) * CELL + CELL - 2;
     const across = (vertical ? x : y) * CELL + CELL / 2;
-    const edge = 1.2 + snow * 4.5;
+    const edge = 1.2 + snow * 2.2 + heavy * 1.1;
     if (vertical) {
-      box(ctx, across - 5.5, start, edge, end - start, snowColor);
-      box(ctx, across + 5.5 - edge, start, edge, end - start, "#e7f4f6");
+      box(ctx, across - 6, start, edge + 0.5, end - start, snowShadow);
+      box(ctx, across - 6, start, edge, end - start, snowColor);
+      box(ctx, across + 6 - edge - 0.5, start, edge + 0.5, end - start, snowShadow);
+      box(ctx, across + 6 - edge, start, edge, end - start, snowColor);
     } else {
-      box(ctx, start, across - 5.5, end - start, edge, snowColor);
-      box(ctx, start, across + 5.5 - edge, end - start, edge, "#e7f4f6");
+      box(ctx, start, across - 6, end - start, edge + 0.5, snowShadow);
+      box(ctx, start, across - 6, end - start, edge, snowColor);
+      box(ctx, start, across + 6 - edge - 0.5, end - start, edge + 0.5, snowShadow);
+      box(ctx, start, across + 6 - edge, end - start, edge, snowColor);
     }
   }
   ctx.restore();

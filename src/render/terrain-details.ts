@@ -147,7 +147,7 @@ export function createSurfaceDetails(
 ) {
   const rift = surface === "rift";
   const mire = surface === "mire";
-  const water = new Path2D(), snow = new Path2D();
+  const water = new Path2D();
   const glares: { x: number; y: number; phase: number }[] = [];
   const foam: { x: number; y: number; period: number; phase: number; vertical: boolean }[] = [];
   const right = (bounds.x + bounds.width) / CELL, bottom = (bounds.y + bounds.height) / CELL;
@@ -156,15 +156,7 @@ export function createSurfaceDetails(
   for (let y = bounds.y / CELL; y < bottom; y++) {
     for (let x = bounds.x / CELL; x < right; x++) {
       const px = x * CELL, py = y * CELL;
-      if (!wetTile(x, y)) {
-        if (!snowTile(x, y)) continue;
-        const inset = sides.map(([dx, dy]) => coveredTile(x + dx, y + dy) ? 8 : 0);
-        // A tile flanked by roads may have no clear center.
-        if (inset[0] + inset[1] < CELL && inset[2] + inset[3] < CELL)
-          snow.rect(px + inset[0], py + inset[2], CELL - inset[0] - inset[1], CELL - inset[2] - inset[3]);
-        continue;
-      }
-      if (coveredTile(x, y)) continue;
+      if (!wetTile(x, y) || coveredTile(x, y)) continue;
       hasWater = true;
       const inset = sides.map(([dx, dy]) => coveredTile(x + dx, y + dy) ? 8 : wetTile(x + dx, y + dy) ? 0 : 3);
       water.rect(px + inset[0], py + inset[2], CELL - inset[0] - inset[1], CELL - inset[2] - inset[3]);
@@ -180,13 +172,8 @@ export function createSurfaceDetails(
   }
 
   return {
-    draw(ctx: CanvasRenderingContext2D, time: number, snowCover: number, reducedMotion: boolean) {
+    draw(ctx: CanvasRenderingContext2D, time: number, _snowCover: number, reducedMotion: boolean) {
       ctx.save();
-      if (snowCover > 0) {
-        ctx.fillStyle = "#edfaff";
-        ctx.globalAlpha = snowCover;
-        ctx.fill(snow);
-      }
       if (hasWater && !reducedMotion && (!rift || highQuality())) {
         ctx.clip(water);
         const sweep = (time / 3) % 1;

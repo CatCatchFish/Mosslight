@@ -1,7 +1,16 @@
+import {
+  checkInStarsEarned,
+  checkInTowersEarned,
+  claimCheckIn,
+  EMPTY_CHECK_IN,
+  sanitizeCheckIn,
+} from "../content/check-in.ts";
+import type { CheckInReward, CheckInState } from "../content/check-in.ts";
 import { sanitizeTalents, totalStarsEarned } from "../content/talents.ts";
 import type { TalentLevels } from "../content/talents.ts";
-import { LOADOUT_LIMIT, validTowerSelection } from "../content/towers.ts";
-import type { BuildingId } from "../engine/types.ts";
+import { LOADOUT_LIMIT, validArtisanSelection, validTowerSelection } from "../content/towers.ts";
+import { hasOwn } from "../engine/has-own.ts";
+import type { ArtisanTowerId, BuildingId } from "../engine/types.ts";
 import type { ArtQuality } from "../render/quality.ts";
 import { sanitizeReviewPrompts } from "./review.ts";
 import type { ReviewPromptStageId } from "./review.ts";
@@ -24,9 +33,15 @@ export interface SaveData {
   readonly artQuality: ArtQuality;
   readonly loadouts: Readonly<Record<string, readonly BuildingId[]>>;
   readonly talents: TalentLevels;
+  readonly checkIn: CheckInState;
   readonly seenTowers: readonly BuildingId[];
   readonly reviewPrompts: readonly ReviewPromptStageId[];
   readonly reviewOpened: boolean;
+  readonly onboardingDone: boolean;
+  readonly firstStageGuideDone: boolean;
+  readonly unlockedArtisanTowers: readonly ArtisanTowerId[];
+  readonly artisanTrialUsed: readonly ArtisanTowerId[];
+  readonly artisanTrialArmed: readonly ArtisanTowerId[];
 }
 
 export const GLOBAL_LOADOUT_KEY = "global";
@@ -94,7 +109,7 @@ const empty = (): SaveData => ({
   version: 1,
   ratings: {},
   landmarks: [],
-  sound: false,
+  sound: true,
   music: true,
   ambience: true,
   soundVolume: DEFAULT_SOUND_VOLUME,
@@ -102,9 +117,15 @@ const empty = (): SaveData => ({
   artQuality: "high",
   loadouts: {},
   talents: {},
+  checkIn: { ...EMPTY_CHECK_IN },
   seenTowers: [],
   reviewPrompts: [],
   reviewOpened: false,
+  onboardingDone: false,
+  firstStageGuideDone: false,
+  unlockedArtisanTowers: [],
+  artisanTrialUsed: [],
+  artisanTrialArmed: [],
 });
 
 export class SaveStore {
@@ -131,21 +152,40 @@ export class SaveStore {
       const current = parse(await this.backend.read(SAVE_KEY));
       if (isObject(current) && current.version === 1) {
         const ratings = ratingsFrom(current.ratings);
+        const checkIn = sanitizeCheckIn(current.checkIn);
+        const totalStars = totalStarsEarned(ratings) + checkInStarsEarned(checkIn);
+        const unlockedArtisanTowers = validArtisanSelection([
+          ...(Array.isArray(current.unlockedArtisanTowers) ? current.unlockedArtisanTowers : []),
+          ...checkInTowersEarned(checkIn),
+        ]);
+        const unlockedArtisanSet = new Set<ArtisanTowerId>(unlockedArtisanTowers);
         this.data = {
           version: 1,
           ratings,
           landmarks: landmarksFrom(current.landmarks),
-          sound: current.sound === true,
+          sound: current.sound !== false,
           music: current.music !== false,
           ambience: current.ambience !== false,
           soundVolume: volumeFrom(current.soundVolume, DEFAULT_SOUND_VOLUME),
           musicVolume: volumeFrom(current.musicVolume, DEFAULT_MUSIC_VOLUME),
           artQuality: current.artQuality === "low" ? "low" : "high",
           loadouts: loadoutsFrom(current.loadouts),
-          talents: sanitizeTalents(current.talents, totalStarsEarned(ratings)),
+          talents: sanitizeTalents(current.talents, totalStars),
+          checkIn,
           seenTowers: validTowerSelection(current.seenTowers),
           reviewPrompts: sanitizeReviewPrompts(current.reviewPrompts),
           reviewOpened: current.reviewOpened === true,
+          onboardingDone:
+            current.onboardingDone === true || Object.keys(ratings).length > 0,
+          firstStageGuideDone:
+            current.firstStageGuideDone === true ||
+            current.onboardingDone === true ||
+            Object.keys(ratings).length > 0,
+          unlockedArtisanTowers,
+          artisanTrialUsed: validArtisanSelection(current.artisanTrialUsed),
+          artisanTrialArmed: validArtisanSelection(current.artisanTrialArmed).filter(
+            (id) => !unlockedArtisanSet.has(id),
+          ),
         };
         return;
       }
@@ -164,10 +204,13 @@ export class SaveStore {
         this.backend.read(LEGACY_CAMPAIGN),
         this.backend.read(LEGACY_LANDMARKS),
       ]);
+      const migratedRatings = ratingsFrom(parse(ratings));
       this.data = {
         ...empty(),
-        ratings: ratingsFrom(parse(ratings)),
+        ratings: migratedRatings,
         landmarks: landmarksFrom(parse(landmarks)),
+        onboardingDone: Object.keys(migratedRatings).length > 0,
+        firstStageGuideDone: Object.keys(migratedRatings).length > 0,
       };
       if (Object.keys(this.data.ratings).length || this.data.landmarks.length)
         await this.flush();
@@ -225,7 +268,7 @@ export class SaveStore {
   setLoadout(level: string, selection: readonly BuildingId[]) {
     if (!/^[a-z0-9-]{1,48}$/i.test(level)) return;
     const types = validTowerSelection(selection).slice(0, LOADOUT_LIMIT);
-    const previous = Object.hasOwn(this.data.loadouts, level)
+    const previous = hasOwn(this.data.loadouts, level)
       ? this.data.loadouts[level]
       : [];
     if (!types.length || types.join() === previous.join()) return;
@@ -241,8 +284,37 @@ export class SaveStore {
     this.setLoadout(GLOBAL_LOADOUT_KEY, selection);
   }
 
+  totalStars(): number {
+    return totalStarsEarned(this.data.ratings) + checkInStarsEarned(this.data.checkIn);
+  }
+
+  checkInStars(): number {
+    return checkInStarsEarned(this.data.checkIn);
+  }
+
+  claimDailyCheckIn(now: Date = new Date()): CheckInReward | null {
+    const result = claimCheckIn(this.data.checkIn, now);
+    if (!result) return null;
+    const rewardTower = result.reward.tower;
+    const nextUnlocked =
+      rewardTower && !this.data.unlockedArtisanTowers.includes(rewardTower)
+        ? [...this.data.unlockedArtisanTowers, rewardTower]
+        : this.data.unlockedArtisanTowers;
+    const nextArmed = rewardTower
+      ? this.data.artisanTrialArmed.filter((item) => item !== rewardTower)
+      : this.data.artisanTrialArmed;
+    this.data = {
+      ...this.data,
+      checkIn: result.nextState,
+      unlockedArtisanTowers: nextUnlocked,
+      artisanTrialArmed: nextArmed,
+    };
+    void this.flush();
+    return result.reward;
+  }
+
   setTalents(talents: TalentLevels) {
-    const clean = sanitizeTalents(talents, totalStarsEarned(this.data.ratings));
+    const clean = sanitizeTalents(talents, this.totalStars());
     this.data = { ...this.data, talents: clean };
     void this.flush();
   }
@@ -266,6 +338,73 @@ export class SaveStore {
   markReviewOpened() {
     if (this.data.reviewOpened) return;
     this.data = { ...this.data, reviewOpened: true };
+    void this.flush();
+  }
+
+  markOnboardingDone() {
+    if (this.data.onboardingDone) return;
+    this.data = { ...this.data, onboardingDone: true };
+    void this.flush();
+  }
+
+  markFirstStageGuideDone() {
+    if (this.data.firstStageGuideDone) return;
+    this.data = { ...this.data, firstStageGuideDone: true };
+    void this.flush();
+  }
+
+  availableArtisanTowers(): ArtisanTowerId[] {
+    return validArtisanSelection([
+      ...this.data.unlockedArtisanTowers,
+      ...this.data.artisanTrialArmed,
+    ]);
+  }
+
+  unlockArtisanTower(id: ArtisanTowerId) {
+    if (this.data.unlockedArtisanTowers.includes(id)) return;
+    this.data = {
+      ...this.data,
+      unlockedArtisanTowers: [...this.data.unlockedArtisanTowers, id],
+      artisanTrialArmed: this.data.artisanTrialArmed.filter((item) => item !== id),
+    };
+    void this.flush();
+  }
+
+  armArtisanTrial(id: ArtisanTowerId, options?: { allowRepeat?: boolean }): boolean {
+    if (
+      this.data.unlockedArtisanTowers.includes(id) ||
+      this.data.artisanTrialArmed.includes(id) ||
+      (!options?.allowRepeat && this.data.artisanTrialUsed.includes(id))
+    ) {
+      return false;
+    }
+    this.data = {
+      ...this.data,
+      artisanTrialArmed: [...this.data.artisanTrialArmed, id],
+    };
+    void this.flush();
+    return true;
+  }
+
+  consumeArtisanTrials(usedInBattle: readonly BuildingId[]) {
+    const toConsume = this.data.artisanTrialArmed.filter((id) => usedInBattle.includes(id));
+    if (!toConsume.length) return;
+    const consumedSet = new Set<ArtisanTowerId>(toConsume);
+    const nextArmed = this.data.artisanTrialArmed.filter((id) => !consumedSet.has(id));
+    const nextUsed = validArtisanSelection([...this.data.artisanTrialUsed, ...toConsume]);
+    const cleanedLoadouts: Record<string, readonly BuildingId[]> = {};
+    for (const [key, list] of Object.entries(this.data.loadouts)) {
+      const filtered = list.filter(
+        (item) => !consumedSet.has(item as ArtisanTowerId) || this.data.unlockedArtisanTowers.includes(item as ArtisanTowerId),
+      );
+      if (filtered.length) cleanedLoadouts[key] = filtered;
+    }
+    this.data = {
+      ...this.data,
+      artisanTrialArmed: nextArmed,
+      artisanTrialUsed: nextUsed,
+      loadouts: cleanedLoadouts,
+    };
     void this.flush();
   }
 

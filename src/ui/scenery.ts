@@ -45,11 +45,11 @@ const details = {
 export function mountBattleScenery(
   level: Level,
   notify: (text: string) => void,
-  interact: (kind: BattlefieldLandmarkKind) => void,
+  interact: (kind: BattlefieldLandmarkKind, index: number, cabinLit: boolean) => string | undefined,
 ) {
   const layer = $("battle-scenery");
   layer.replaceChildren();
-  return (level.scenery ?? []).map((landmark) => {
+  return (level.scenery ?? []).map((landmark, index) => {
     const reaction: SceneryReaction = { landmark, at: -Infinity, lit: false };
     const { name, note } = details[landmark.kind];
     const low = ["reeds", "floe", "skiff", "fish-trap", "drift-buoy", "lily-bell", "glow-pod"]
@@ -67,9 +67,9 @@ export function mountBattleScenery(
       const cabin = landmark.kind === "cabin";
       reaction.at = performance.now();
       if (cabin) reaction.lit = !reaction.lit;
-      interact(landmark.kind);
+      const reactionNote = interact(landmark.kind, index, reaction.lit);
       notify(
-        cabin && !reaction.lit ? "木屋的灯熄了，守夜人打了个哈欠。" : note,
+        reactionNote ?? (cabin && !reaction.lit ? "木屋的灯熄了，守夜人打了个哈欠。" : note),
       );
     });
     layer.append(button);

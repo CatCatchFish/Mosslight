@@ -44,15 +44,18 @@ export function mountPrivacyConsentControls(
   update();
 }
 
-function mount() {
-  if (mounted) return;
+export function renderPrivacyPolicyInto(container: HTMLElement) {
   const page = new DOMParser().parseFromString(privacyPage, "text/html");
   const article = page.querySelector("main");
   if (!article) throw new Error("Privacy policy content is missing");
-  const content = $("privacy-policy-content");
-  content.replaceChildren(
+  container.replaceChildren(
     ...Array.from(article.childNodes, (node) => document.importNode(node, true)),
   );
+}
+
+function mount() {
+  if (mounted) return;
+  renderPrivacyPolicyInto($("privacy-policy-content"));
   $("close-privacy-policy").addEventListener("click", () => {
     $("privacy-dialog").close();
   });

@@ -1,7 +1,7 @@
 import type { Level, Point } from "../../engine/types.ts";
 
 const core: Point = [28, 9];
-const northMerge: readonly Point[] = [[22, 8], [24, 8], [24, 9], core];
+const northMerge: readonly Point[] = [[22, 8], [24, 8], [24, 6], [27, 6], [27, 9], core];
 
 const split: Point = [6, 13], merge: Point = [22, 12];
 const tunnel = { from: [10, 19], to: [17, 19] } as const;
@@ -36,7 +36,10 @@ export const FORK_STATION: Level = {
       scenery: "mine",
       marker: [1.8, 9],
       delay: 0,
-      route: [[1, 8], [7, 8], [7, 7], [18, 7], [18, 8], ...northMerge],
+      route: [
+        [1, 8], [1, 11], [5, 11], [5, 9], [3, 9], [3, 5], [7, 5], [7, 7],
+        [18, 7], [18, 10], [21, 10], [21, 8], ...northMerge,
+      ],
     },
     {
       id: "vent",
@@ -60,12 +63,12 @@ export const FORK_STATION: Level = {
   tunnels: [tunnel],
   plots: [
     // Fixed routes and their eastern junction.
-    [5, 7], [9, 8], [14, 6], [17, 8], [20, 7], [23, 7], [25, 8],
+    [6, 6], [9, 8], [14, 6], [17, 8], [20, 7], [23, 7], [25, 8],
     [5, 3], [9, 3], [13, 3], [16, 3], [19, 5], [21, 6],
     // Switch crew and short-track firing positions.
     [4, 14], [8, 12], [10, 14], [12, 12], [14, 14], [16, 12], [18, 14], [20, 13],
     // Long-track portals and the separate approach to the core.
-    [8, 20], [19, 20], [23, 16], [24, 11], [27, 11], [27, 8],
+    [8, 20], [19, 20], [23, 16], [24, 11], [27, 11], [26, 8],
     [5, 18], [18, 18], [21, 17],
   ],
   pools: [
@@ -79,7 +82,7 @@ export const FORK_STATION: Level = {
   scenery: [
     { kind: "ore-vein", at: [10, 5] },
     { kind: "mine-cart", at: [11, 11] },
-    { kind: "rail-lantern", at: [24, 18] },
+    { kind: "rail-lantern", at: [24, 15] },
   ],
   waves: [
     { title: "矿站试车", hp: 0.78, speed: 0.96, groups: {

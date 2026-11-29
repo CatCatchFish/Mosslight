@@ -36,7 +36,21 @@
             <span data-icon="lantern"></span>
             <h1>微光防线</h1>
           </div>
-          <button id="map-viewport" class="scene-button board-expand" type="button" data-icon="expand" aria-pressed="false" aria-label="放大地图"></button>
+          <div class="map-corner-right">
+            <button
+              class="scene-button check-in-trigger"
+              id="open-check-in"
+              type="button"
+              aria-haspopup="dialog"
+              aria-label="营地签到"
+              title="营地签到"
+            >
+              <span class="check-in-trigger-icon" data-icon="calendar" aria-hidden="true"></span>
+              <span class="check-in-trigger-label">签到</span>
+              <span id="check-in-badge" class="check-in-trigger-badge" aria-hidden="true"></span>
+            </button>
+            <button id="map-viewport" class="scene-button board-expand" type="button" data-icon="expand" aria-pressed="false" aria-label="放大地图"></button>
+          </div>
           <div class="map-world">
             <img id="campaign-map" width="460" height="256" alt="" />
             <div id="region-signs" class="region-signs" aria-hidden="true"></div>
@@ -63,6 +77,11 @@
               <img id="scout-art" alt="" />
             </div>
             <p id="wildlife-note" class="wildlife-note" role="status" hidden></p>
+          </div>
+          <div id="first-stage-guide" class="first-stage-guide-banner" role="status" aria-live="polite" hidden>
+            <span class="first-stage-guide-icon" data-icon="lantern" aria-hidden="true"></span>
+            <span class="first-stage-guide-text">微光引路：点击高亮的 <strong>01</strong> 站点或<strong>「进入林场」</strong>开始第 1 关</span>
+            <button type="button" id="dismiss-first-stage-guide" class="tutorial-banner-close" aria-label="收起启程指引">×</button>
           </div>
         </div>
         <aside class="map-info" aria-label="出发准备">
@@ -198,6 +217,11 @@
             <div class="boss-track"><span id="boss-fill"></span></div>
           </div>
           <div id="notice" class="notice" role="status" hidden></div>
+          <div id="tutorial-banner" class="tutorial-banner" role="status" aria-live="polite" hidden>
+            <span id="tutorial-step-badge" class="tutorial-step-badge"></span>
+            <span id="tutorial-banner-text" class="tutorial-banner-text"></span>
+            <button type="button" id="dismiss-tutorial-banner" class="tutorial-banner-close" aria-label="收起教学提示">×</button>
+          </div>
         </div>
         <aside class="battle-status" aria-label="战况与指挥">
           <div class="battle-brief">
@@ -211,7 +235,7 @@
             </div>
             <div class="battle-conditions">
               <div class="wave-pips" id="wave-pips" aria-hidden="true"></div>
-              <span id="battle-weather" role="status" aria-label="战场天气"></span>
+              <button type="button" id="battle-weather" class="weather-pill" aria-label="战场天气"></button>
             </div>
           </div>
           <dl class="hud" aria-label="战况">
@@ -256,64 +280,76 @@
         <button class="action" type="button" id="resume-game"><span data-icon="play"></span>重新进入</button>
       </div>
     </main>
-    <dialog id="analytics-consent-dialog" class="analytics-consent-dialog" aria-labelledby="analytics-consent-title" aria-describedby="analytics-consent-lead">
-      <div class="analytics-consent-body">
-        <div class="analytics-consent-head">
-          <span class="analytics-consent-mark" data-icon="shield" aria-hidden="true"></span>
-          <div>
-            <span class="analytics-consent-kicker">可选数据服务 · 未同意前不初始化 SDK</span>
-            <h2 id="analytics-consent-title">隐私保护与数据授权</h2>
+    <dialog id="analytics-consent-dialog" class="analytics-consent-dialog" aria-labelledby="analytics-consent-title" aria-describedby="analytics-consent-policy-content">
+      <div class="analytics-consent-head">
+        <span class="analytics-consent-mark" data-icon="shield" aria-hidden="true"></span>
+        <div class="analytics-consent-heading">
+          <span class="analytics-consent-kicker">个人信息处理规则 · 未同意前不初始化 SDK，不读取 OAID</span>
+          <h2 id="analytics-consent-title">《微光防线》隐私政策与数据授权</h2>
+        </div>
+        <span class="analytics-consent-scroll-hint" aria-hidden="true">↓ 向下滑动查看全文</span>
+      </div>
+      <div class="analytics-consent-body" tabindex="0" aria-label="完整隐私政策正文">
+        <div id="analytics-consent-policy-content" class="privacy-policy-content analytics-consent-policy-inline"></div>
+      </div>
+      <div class="analytics-consent-footer">
+        <p id="analytics-consent-error" role="alert" hidden></p>
+        <label class="analytics-consent-ack analytics-consent-ack-footer" for="analytics-consent-ack">
+          <input type="checkbox" id="analytics-consent-ack" />
+          <span>我已阅读并同意上述《微光防线》隐私政策，明确知悉并同意启用 TapSDK / TapDB（含内置 <code>tap-themislite</code> 组件）收集读取 <strong>OAID（开放匿名设备标识符）</strong>、AndroidID、GAID、TDID 及上述设备与游戏统计信息；如不同意，可选择“不同意（仅单机）”正常游玩。</span>
+        </label>
+        <div class="dialog-actions">
+          <button class="dialog-secondary" type="button" id="analytics-consent-decline">不同意（仅单机）</button>
+          <button class="action" type="button" id="analytics-consent-accept">同意并启用</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="onboarding-dialog" class="onboarding-dialog" aria-labelledby="onboarding-title" aria-describedby="onboarding-summary">
+      <div class="onboarding-layout">
+        <figure class="onboarding-shot">
+          <img id="onboarding-image" class="onboarding-image" width="960" height="540" alt="" />
+          <span id="onboarding-badge" class="onboarding-badge"></span>
+          <figcaption id="onboarding-caption" class="onboarding-caption"></figcaption>
+        </figure>
+        <div class="onboarding-panel">
+          <div class="onboarding-head">
+            <span id="onboarding-mark" class="onboarding-mark" aria-hidden="true"></span>
+            <div class="onboarding-heading">
+              <span class="onboarding-kicker">微光营地 · 战前速览</span>
+              <h2 id="onboarding-title"></h2>
+            </div>
+          </div>
+          <div class="onboarding-copy">
+            <p id="onboarding-summary" class="onboarding-summary"></p>
+            <ul id="onboarding-points" class="onboarding-points"></ul>
+          </div>
+          <div class="onboarding-footer">
+            <div id="onboarding-dots" class="onboarding-dots" role="group" aria-label="引导页码"></div>
+            <div class="dialog-actions onboarding-actions">
+              <button class="dialog-secondary" type="button" id="onboarding-skip">跳过</button>
+              <button class="action" type="button" id="onboarding-next">下一步</button>
+            </div>
           </div>
         </div>
-        <p id="analytics-consent-lead" class="analytics-consent-lead">《微光防线》为单机游戏，进度仅存本机。是否同意启用易玩（上海）网络科技有限公司提供的 TapSDK / TapDB，用于设备兼容排查与关卡体验分析？</p>
-        <ul class="analytics-consent-facts">
-          <li>
-            <span data-icon="sparkle" aria-hidden="true"></span>
-            <div><strong>收集目的与范围</strong><span>同意后由 TapDB 采集本机随机统计标识、基础设备与系统信息（含 AndroidID、OAID、GAID、TDID、install_uuid、device_id5）及关卡、炮塔、编队、天赋 7 项游戏事件</span></div>
-          </li>
-          <li>
-            <span data-icon="shield" aria-hidden="true"></span>
-            <div><strong>收集方式与边界</strong><span>仅在您同意后初始化并按需采集，无后台轮询；不收集姓名、手机号、位置、通讯录、相机或麦克风，无广告、无内购、无商业追踪</span></div>
-          </li>
-          <li>
-            <span data-icon="book" aria-hidden="true"></span>
-            <div><strong>自主选择与撤回</strong><span>选择“不同意（仅单机）”不会初始化统计或评价 SDK，也不影响单机玩法；该授权同时控制 TapTap 评价入口，可随时在“系统设置 → 隐私政策”中撤回</span></div>
-          </li>
-        </ul>
-        <button class="analytics-consent-policy" type="button" id="analytics-consent-policy">
-          <span data-icon="book" aria-hidden="true"></span>
-          <span><strong>阅读完整《隐私政策》</strong><small>查看收集目的、方式、范围、频次、第三方信息共享清单与删除渠道</small></span>
-          <span class="analytics-consent-chevron" aria-hidden="true">›</span>
-        </button>
-        <p class="analytics-consent-note">未满 14 周岁儿童请在监护人阅读并同意后决定是否开启。关闭授权时 TapTap 评价入口也不可用。</p>
-        <p id="analytics-consent-error" role="alert" hidden></p>
-      </div>
-      <label class="analytics-consent-ack analytics-consent-ack-footer" for="analytics-consent-ack">
-        <input type="checkbox" id="analytics-consent-ack" />
-        <span>我已阅读并同意《隐私政策》，并知悉 TapDB 将收集 AndroidID、OAID、GAID、TDID、install_uuid、device_id5 及上述设备与游戏数据用于统计分析。</span>
-      </label>
-      <div class="dialog-actions">
-        <button class="dialog-secondary" type="button" id="analytics-consent-decline">不同意（仅单机）</button>
-        <button class="action" type="button" id="analytics-consent-accept">同意并启用</button>
       </div>
     </dialog>
     <dialog id="review-dialog" class="review-dialog" aria-labelledby="review-title" aria-describedby="review-body">
       <div class="review-head">
         <span class="review-mark" data-icon="lantern" aria-hidden="true"></span>
         <div>
-          <span class="review-kicker">微光防线 · 玩家反馈</span>
-          <h2 id="review-title">听听你的真实想法</h2>
+          <span id="review-kicker" class="review-kicker">微光守望来信 · 击溃裂谷领主</span>
+          <h2 id="review-title">河湾灯火重明，愿留下一句评价吗？</h2>
         </div>
       </div>
       <div id="review-body" class="review-body">
-        <p>玩到这里，想听听你的真实想法。</p>
-        <p>去 TapTap 留下你的评价吧——不管是称赞还是吐槽，都会帮我们把游戏做得更好。</p>
+        <p id="review-lead" class="review-lead">恭喜指挥官击溃裂谷领主，守住了林缘与河湾防线！</p>
+        <p id="review-detail">《微光防线》是一款无广告、无内购的独立单机塔防。花 10 秒在 TapTap 留下一句真实感受，就能让更多策略塔防同好看见这座微光营地——夸奖、建议或卡关吐槽，开发者每条都会认真看。</p>
       </div>
-      <p class="review-privacy-note">仅在你已开启 TapTap 数据服务授权时可用。点击“去 TapTap 评价”会单次调用评价 SDK，读取基础设备与系统信息（系统版本、设备型号、AndroidID、OAID、GAID、TDID）并检测本机是否安装 TapTap 客户端以关联打开评价页，详见 <button type="button" class="inline-policy-link" id="review-policy">《隐私政策》</button>。</p>
+      <p class="review-privacy-note">仅在你已开启 TapTap 数据服务授权时可用。点击下方评价按钮会单次调用评价 SDK，读取基础设备与系统信息（系统版本、设备型号、AndroidID、OAID、GAID、TDID）并检测本机是否安装 TapTap 客户端以关联打开评价页，详见 <button type="button" class="inline-policy-link" id="review-policy">《隐私政策》</button>。</p>
       <p id="review-status" class="review-status" role="status" hidden></p>
       <div class="dialog-actions">
-        <button class="dialog-secondary" type="button" id="review-later">以后再说</button>
-        <button class="action" type="button" id="review-open">去 TapTap 评价</button>
+        <button class="dialog-secondary" type="button" id="review-later">先继续闯关</button>
+        <button class="action" type="button" id="review-open">去 TapTap 写一句</button>
       </div>
     </dialog>
     <dialog id="privacy-dialog" class="privacy-policy-dialog" aria-label="隐私政策">
@@ -352,7 +388,7 @@
           </label>
         </div>
         <div class="setting-audio-group">
-          <button class="setting" type="button" id="audio" aria-pressed="false">
+          <button class="setting" type="button" id="audio" aria-pressed="true">
             <span data-icon="sound"></span><span>游戏音效</span
             ><span class="setting-state"></span>
           </button>
@@ -361,15 +397,12 @@
             <input id="sound-volume" type="range" min="0" max="100" value="100" />
           </label>
         </div>
-        <div class="setting-audio-group">
+        <div class="setting-audio-group setting-wide">
           <button class="setting" type="button" id="ambience" aria-pressed="true">
             <span data-icon="trail"></span><span>环境音</span
             ><span class="setting-state"></span>
           </button>
         </div>
-        <button class="setting setting-wide" type="button" id="art-quality" aria-pressed="true">
-          <span data-icon="sparkle"></span><span>画面细节</span><span class="setting-state">高</span>
-        </button>
       </div>
       <div class="settings-actions" id="battle-settings-actions" hidden>
         <button class="dialog-secondary" type="button" id="route-home">
@@ -400,9 +433,29 @@
       aria-labelledby="loadout-title"
     >
       <div class="menu-head">
-        <div class="loadout-heading">
-          <h2 id="loadout-title">炮塔编队</h2>
-          <p id="loadout-stage" class="loadout-stage"></p>
+        <div class="loadout-head-main">
+          <div class="loadout-heading">
+            <h2 id="loadout-title">炮塔编队</h2>
+            <p id="loadout-stage" class="loadout-stage"></p>
+          </div>
+          <div class="loadout-mode-tabs" role="tablist" aria-label="编队与图谱切换">
+            <button
+              type="button"
+              id="loadout-mode-deck"
+              class="loadout-mode-tab"
+              role="tab"
+              aria-selected="true"
+              aria-controls="loadout-deck-panel"
+            >出战编队</button>
+            <button
+              type="button"
+              id="loadout-mode-atlas"
+              class="loadout-mode-tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="loadout-atlas-panel"
+            >炮塔图谱 <small id="loadout-atlas-badge"></small></button>
+          </div>
         </div>
         <form method="dialog">
           <button
@@ -412,28 +465,40 @@
           ></button>
         </form>
       </div>
-      <div class="loadout-deck-bar">
-        <div id="loadout-deck" class="loadout-deck" role="group" aria-label="当前出战编队"></div>
-        <div class="loadout-quick-actions">
-          <button type="button" id="loadout-preset" class="dialog-secondary loadout-mini">推荐</button>
-          <button type="button" id="loadout-clear" class="dialog-secondary loadout-mini">清空</button>
+      <div id="loadout-deck-panel" class="loadout-panel" role="tabpanel" aria-labelledby="loadout-mode-deck">
+        <div class="loadout-deck-bar">
+          <div id="loadout-deck" class="loadout-deck" role="group" aria-label="当前出战编队"></div>
+          <div class="loadout-quick-actions">
+            <button type="button" id="loadout-preset" class="dialog-secondary loadout-mini">推荐</button>
+            <button type="button" id="loadout-clear" class="dialog-secondary loadout-mini">清空</button>
+          </div>
+        </div>
+        <div class="loadout-toolbar">
+          <div id="loadout-tabs" class="loadout-tabs" role="tablist" aria-label="炮塔分类"></div>
+          <p id="loadout-help" class="loadout-help" role="status"></p>
+        </div>
+        <div
+          class="loadout-grid"
+          id="loadout-grid"
+          role="group"
+          aria-label="可选炮塔列表"
+        ></div>
+        <div class="loadout-bottom">
+          <div id="loadout-detail" class="loadout-detail" aria-live="polite"></div>
+          <div class="loadout-footer">
+            <strong id="loadout-count"></strong>
+            <button type="button" id="save-loadout" class="action">保存编队</button>
+          </div>
         </div>
       </div>
-      <div class="loadout-toolbar">
-        <div id="loadout-tabs" class="loadout-tabs" role="tablist" aria-label="炮塔分类"></div>
-        <p id="loadout-help" class="loadout-help" role="status"></p>
-      </div>
-      <div
-        class="loadout-grid"
-        id="loadout-grid"
-        role="group"
-        aria-label="可选炮塔列表"
-      ></div>
-      <div class="loadout-bottom">
-        <div id="loadout-detail" class="loadout-detail" aria-live="polite"></div>
-        <div class="loadout-footer">
-          <strong id="loadout-count"></strong>
-          <button type="button" id="save-loadout" class="action">保存编队</button>
+      <div id="loadout-atlas-panel" class="loadout-panel loadout-atlas" role="tabpanel" aria-labelledby="loadout-mode-atlas" hidden>
+        <div class="atlas-toolbar">
+          <div id="atlas-regions" class="atlas-regions" role="group" aria-label="按区域筛选"></div>
+          <span id="atlas-progress" class="atlas-progress"></span>
+        </div>
+        <div class="atlas-body">
+          <div id="atlas-roster" class="atlas-roster" role="listbox" aria-label="炮塔图谱目录"></div>
+          <section id="atlas-sheet" class="atlas-sheet" aria-live="polite"></section>
         </div>
       </div>
     </dialog>
@@ -462,7 +527,7 @@
         <div class="talents-meter">
           <div class="talents-meter-top">
             <span class="talents-star-pill" id="talents-available-pill">★ 0 可用</span>
-            <span class="talents-rank-count" id="talents-rank-count">已点亮 0 / 18 阶</span>
+            <span class="talents-rank-count" id="talents-rank-count">已点亮 0 / 30 阶</span>
           </div>
           <div class="talents-progress-track" aria-hidden="true">
             <span id="talents-progress-fill"></span>
@@ -471,8 +536,45 @@
       </div>
       <div id="talents-grid" class="talents-grid" role="group" aria-label="星级天赋列表"></div>
       <div class="talents-footer">
-        <span class="talents-tip">通关得星即可点亮灯座加护，随时可重置。</span>
+        <span id="talents-tip" class="talents-tip">通关与每日签到均可获星辉，随时可免费重置。</span>
         <button type="button" id="talents-reset" class="dialog-secondary">重置</button>
+      </div>
+    </dialog>
+    <dialog
+      id="check-in-dialog"
+      class="loadout-dialog check-in-dialog"
+      aria-labelledby="check-in-title"
+    >
+      <div class="menu-head">
+        <div class="loadout-heading">
+          <h2 id="check-in-title">营地远征签到</h2>
+          <p id="check-in-subtitle" class="loadout-stage"></p>
+        </div>
+        <form method="dialog">
+          <button
+            id="close-check-in"
+            class="close-menu"
+            aria-label="关闭营地签到"
+          ></button>
+        </form>
+      </div>
+      <div class="check-in-banner" aria-label="签到进度">
+        <div class="check-in-banner-top">
+          <span class="talents-star-pill" id="check-in-earned-pill">已领 0/2 奇匠塔 · ★ 0/18</span>
+          <span class="talents-rank-count" id="check-in-progress-text">已签 0 / 7 天</span>
+        </div>
+        <div class="talents-progress-track" aria-hidden="true">
+          <span id="check-in-progress-fill"></span>
+        </div>
+      </div>
+      <div id="check-in-grid" class="check-in-grid" role="group" aria-label="七日签到奖励"></div>
+      <div class="check-in-footer">
+        <p id="check-in-status" class="check-in-status" role="status"></p>
+        <div class="check-in-actions">
+          <button type="button" id="check-in-go-loadout" class="dialog-secondary" hidden>前往编队</button>
+          <button type="button" id="check-in-go-talents" class="dialog-secondary" hidden>前往加护</button>
+          <button type="button" id="check-in-claim" class="action">今日签到</button>
+        </div>
       </div>
     </dialog>
     <dialog
@@ -549,7 +651,28 @@
           <h2 id="result-title"></h2>
         </div>
       </div>
-      <p id="result-summary"></p>
+      <div class="result-body">
+        <p id="result-summary"></p>
+        <div id="result-unlock" class="result-unlock-card" hidden>
+          <div class="result-unlock-icon">
+            <canvas id="result-unlock-art" width="52" height="52" aria-hidden="true"></canvas>
+          </div>
+          <div class="result-unlock-info">
+            <span id="result-unlock-badge" class="result-unlock-badge"></span>
+            <strong id="result-unlock-title"></strong>
+            <p id="result-unlock-detail"></p>
+            <div id="result-unlock-tags" class="result-unlock-tags"></div>
+          </div>
+        </div>
+        <button type="button" id="result-talents" class="result-talents-cta" hidden>
+          <span class="result-talents-icon" data-icon="lantern" aria-hidden="true"></span>
+          <span class="result-talents-copy">
+            <strong>营地微光加护</strong>
+            <small id="result-talents-note">消耗星辉点亮永久加成</small>
+          </span>
+          <span id="result-talents-pill" class="result-talents-pill"></span>
+        </button>
+      </div>
       <div class="dialog-actions">
         <button class="dialog-secondary" type="button" id="result-route">
           主线地图</button

@@ -1,5 +1,6 @@
 import { ENEMIES } from "../content/enemies.ts";
 import { applySlow, isAirborne, isBurrowing, isStaggered } from "./enemy-abilities.ts";
+import { hasOwn } from "./has-own.ts";
 import { facingFor } from "./formation.ts";
 import type { Facing } from "./formation.ts";
 import {
@@ -161,7 +162,7 @@ export const GUARD_BUILDINGS: Readonly<Record<GuardPostId, {
 };
 
 export function isGuardPostId(type: string): type is GuardPostId {
-  return Object.hasOwn(GUARD_BUILDINGS, type);
+  return hasOwn(GUARD_BUILDINGS, type);
 }
 
 export function isFlyingGuardPost(type: GuardPostId) {

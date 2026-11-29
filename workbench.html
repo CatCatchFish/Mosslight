@@ -1,0 +1,1319 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>微光防线 · 开发者工作台</title>
+  <link rel="icon" href="./public/icon.png" type="image/png" />
+  <style>
+    :root {
+      --bg: #0d191a;
+      --bg-2: #132324;
+      --card: #172b2c;
+      --card-hi: #1d3536;
+      --line: #34514e;
+      --line-soft: #253d3b;
+      --text: #eef1e5;
+      --muted: #9ab2a7;
+      --gold: #f2cc74;
+      --gold-dim: #b6934c;
+      --moss: #a8d98a;
+      --frost: #8fd4ff;
+      --ember: #ff9b5e;
+      --violet: #d8b4ff;
+      --danger: #f08a7e;
+      --radius: 12px;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      --sans: "PingFang SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, "Microsoft YaHei", sans-serif;
+      --serif: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 10% 0%, rgba(242, 204, 116, 0.08), transparent 36%),
+        radial-gradient(circle at 90% 8%, rgba(143, 212, 255, 0.08), transparent 38%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--frost); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+
+    .shell {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 18px 22px 54px;
+      display: grid;
+      gap: 15px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 16px 20px;
+      background: linear-gradient(135deg, #16292a 0%, #1b312f 100%);
+      border: 1px solid var(--line); border-radius: 14px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-icon {
+      width: 50px; height: 50px; border-radius: 12px;
+      border: 1px solid rgba(242, 204, 116, 0.45);
+      object-fit: cover; background: #102020; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+    .brand-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; }
+    .brand-title h1 { font-family: var(--serif); font-size: 22px; letter-spacing: 0.08em; color: #fff2cc; }
+    .ver-badge {
+      padding: 2px 9px; border-radius: 999px;
+      background: rgba(242, 204, 116, 0.16); border: 1px solid rgba(242, 204, 116, 0.55);
+      color: var(--gold); font: 700 12px/1.3 var(--mono);
+    }
+    .brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 8px;
+      border: 1px solid var(--line); background: #203737; color: var(--text);
+      font-size: 12.5px; font-weight: 600; cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    .btn:hover { background: #294645; border-color: #6b8e86; text-decoration: none; }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { background: linear-gradient(180deg, #ecc76f, #cf9a44); border-color: #f8de96; color: #1c160b; }
+    .btn.primary:hover { background: linear-gradient(180deg, #f5d685, #daa54e); }
+    .btn.ghost { background: transparent; border-color: var(--line-soft); color: var(--muted); }
+    .btn.ghost:hover { color: var(--text); border-color: var(--line); background: rgba(255,255,255,0.03); }
+
+    /* KPI Strip */
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .kpi {
+      padding: 14px 16px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line-soft);
+      display: grid; gap: 5px; position: relative; overflow: hidden; cursor: pointer; text-align: left;
+      transition: border-color 0.15s ease, transform 0.14s ease, background 0.15s ease;
+    }
+    .kpi:hover { border-color: var(--line); background: var(--card-hi); transform: translateY(-1px); }
+    .kpi::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--accent, var(--gold)); }
+    .kpi-label { font-size: 12px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .kpi-val { font-size: 22px; font-weight: 800; font-family: var(--mono); color: #fff6dc; line-height: 1.18; }
+    .kpi-sub { font-size: 11.5px; color: var(--muted); }
+    .progress-bar { height: 6px; border-radius: 999px; background: #0f1d1d; overflow: hidden; margin-top: 2px; }
+    .progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--moss), var(--gold)); transition: width 0.25s ease; }
+
+    /* Main Tabs */
+    .nav-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px; background: var(--bg-2); border: 1px solid var(--line-soft); border-radius: 11px; }
+    .nav-tab {
+      padding: 8px 15px; border: 0; border-radius: 8px; background: transparent; color: var(--muted);
+      font-size: 13.5px; font-weight: 650; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+      transition: all 0.14s ease;
+    }
+    .nav-tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+    .nav-tab[aria-selected="true"] { background: #284440; color: #fff4d2; box-shadow: inset 0 0 0 1px rgba(168, 217, 138, 0.45); }
+    .tab-count { padding: 1px 6px; border-radius: 999px; background: rgba(14, 27, 28, 0.75); font: 700 11px/1.3 var(--mono); color: var(--gold); }
+
+    .panel { display: grid; gap: 15px; }
+    .panel[hidden] { display: none; }
+
+    /* Sub-tabs */
+    .sub-tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    .sub-tab-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sub-tab {
+      padding: 7px 14px; border-radius: 9px; border: 1px solid var(--line-soft); background: #132324; color: var(--muted);
+      font-size: 13px; font-weight: 650; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .sub-tab:hover { color: var(--text); border-color: var(--line); }
+    .sub-tab[aria-selected="true"] { background: #243f3d; color: #fff2ce; border-color: var(--gold-dim); }
+
+    /* Layout & Cards */
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.85fr); gap: 16px; align-items: start; }
+    .grid-equal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; align-items: start; }
+    .card { background: var(--card); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 12px; }
+    .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
+    .card-head h2 { font-size: 15.5px; color: #f8ebd0; display: flex; align-items: center; gap: 8px; }
+    .card-head small { color: var(--muted); font-size: 12px; }
+
+    /* Pillars */
+    .pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(154px, 1fr)); gap: 9px; }
+    .pillar { padding: 10px 12px; border-radius: 10px; background: #132324; border: 1px solid var(--line-soft); display: grid; gap: 3px; }
+    .pillar strong { font: 800 15px/1.25 var(--mono); color: #fff2cc; white-space: nowrap; }
+    .pillar span { font-size: 11.5px; color: var(--muted); }
+
+    /* Toolbar & Filters */
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    .filter-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line-soft); background: #132324; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .chip:hover { color: var(--text); border-color: var(--line); }
+    .chip[aria-pressed="true"] { background: #2b4741; border-color: var(--moss); color: #fff6dc; }
+    .input { padding: 7px 11px; border-radius: 8px; border: 1px solid var(--line); background: #102020; color: var(--text); font-size: 13px; outline: none; }
+    .input:focus { border-color: var(--gold); }
+    .search-input { min-width: 240px; flex: 1 1 240px; max-width: 380px; }
+
+    /* Tags */
+    .tag { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .tag.p0 { background: rgba(240, 138, 126, 0.18); border: 1px solid rgba(240, 138, 126, 0.55); color: #ffb5ab; }
+    .tag.p1 { background: rgba(242, 204, 116, 0.16); border: 1px solid rgba(242, 204, 116, 0.5); color: #ffe09a; }
+    .tag.p2 { background: rgba(143, 212, 255, 0.14); border: 1px solid rgba(143, 212, 255, 0.45); color: #bce5ff; }
+    .tag.cat { background: rgba(168, 217, 138, 0.12); border: 1px solid rgba(168, 217, 138, 0.35); color: #c7e8b2; }
+    .tag.violet { background: rgba(216, 180, 255, 0.14); border: 1px solid rgba(216, 180, 255, 0.42); color: #e7d1ff; }
+    .tag.ember { background: rgba(255, 155, 94, 0.15); border: 1px solid rgba(255, 155, 94, 0.45); color: #ffc39b; }
+    .tag.mono { font-family: var(--mono); }
+
+    /* Feature Domain Cards */
+    .domain-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .domain-card { background: #142526; border: 1px solid var(--line-soft); border-radius: 11px; padding: 15px 16px; display: grid; gap: 10px; align-content: start; transition: border-color 0.15s ease; }
+    .domain-card:hover { border-color: var(--line); }
+    .domain-head { display: flex; align-items: start; justify-content: space-between; gap: 8px; cursor: pointer; user-select: none; }
+    .domain-title { display: grid; gap: 4px; }
+    .domain-title h3 { font-size: 15px; color: #fff2ce; line-height: 1.3; }
+    .domain-summary { font-size: 12.5px; color: var(--muted); }
+    .domain-badges { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+    .domain-list { padding-left: 17px; display: grid; gap: 5px; font-size: 12.8px; color: #d5e2d8; }
+    .domain-list li::marker { color: var(--gold-dim); }
+    .domain-meta { display: flex; flex-wrap: wrap; gap: 5px; padding-top: 8px; border-top: 1px dashed var(--line-soft); }
+    .file-pill { padding: 1px 7px; border-radius: 5px; background: #0e1c1d; border: 1px solid #243b39; font: 500 11px/1.4 var(--mono); color: #b7d7c8; }
+    .file-pill.test { color: #b7e89e; border-color: rgba(168, 217, 138, 0.3); }
+    .domain-card.collapsed .domain-body { display: none; }
+
+    /* Building Cards */
+    .building-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+    .b-card { background: #142526; border: 1px solid var(--line-soft); border-top: 3px solid var(--bcol, var(--gold)); border-radius: 10px; padding: 13px 14px; display: grid; gap: 9px; align-content: start; }
+    .b-card.is-artisan { border-color: rgba(242, 204, 116, 0.45); background: linear-gradient(150deg, #1b2d29 0%, #142526 100%); }
+    .b-top { display: flex; align-items: center; gap: 11px; }
+    .b-thumb {
+      width: 64px; height: 64px; flex: 0 0 64px; border-radius: 9px;
+      background: radial-gradient(circle at 50% 60%, rgba(255, 242, 204, 0.08), #0d1a1b 78%);
+      border: 1px solid var(--line-soft); padding: 4px; cursor: zoom-in;
+      display: grid; place-items: center; transition: border-color 0.14s ease, transform 0.14s ease;
+    }
+    .b-thumb:hover { border-color: var(--gold); transform: translateY(-1px); }
+    .b-thumb img { width: 54px; height: 54px; object-fit: contain; image-rendering: pixelated; display: block; }
+    .b-top-meta { flex: 1; min-width: 0; display: grid; gap: 4px; }
+    .b-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+    .b-head strong { font-size: 15px; color: #fff3d2; }
+    .b-role { font-size: 12px; color: var(--muted); }
+    .branch-box { display: grid; gap: 6px; }
+    .branch-row { padding: 7px 9px; border-radius: 7px; background: #102020; border: 1px solid #213736; display: flex; align-items: center; gap: 9px; }
+    .branch-thumb {
+      width: 46px; height: 46px; flex: 0 0 46px; border-radius: 7px;
+      background: #0c1819; border: 1px solid #253d3b; padding: 3px; cursor: zoom-in;
+      display: grid; place-items: center; transition: border-color 0.14s ease;
+    }
+    .branch-thumb:hover { border-color: var(--gold-dim); }
+    .branch-thumb img { width: 38px; height: 38px; object-fit: contain; image-rendering: pixelated; display: block; }
+    .branch-body { flex: 1; min-width: 0; display: grid; gap: 2px; }
+    .branch-row header { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12.5px; }
+    .branch-row b { color: #f6df9e; }
+    .branch-row span { font: 600 11px var(--mono); color: var(--muted); }
+    .branch-row p { font-size: 11.8px; color: #c4d5cb; }
+    .chip.artisan-chip { border-color: rgba(242, 204, 116, 0.45); color: #f7dc96; }
+    .chip.artisan-chip[aria-pressed="true"] { background: #3b3622; border-color: var(--gold); color: #fff6dc; }
+
+    /* Enemy Cards */
+    .enemy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+    .e-card { background: #142526; border: 1px solid var(--line-soft); border-radius: 10px; padding: 11px 13px; display: grid; gap: 6px; align-content: start; }
+    .e-card.is-boss { border-color: rgba(240, 138, 126, 0.55); background: linear-gradient(145deg, #241d21, #152526); }
+    .e-card.is-mini { border-color: rgba(242, 204, 116, 0.48); background: linear-gradient(145deg, #21251c, #142526); }
+    .e-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .e-top strong { font-size: 14px; color: #fff2ce; }
+    .e-stats { display: flex; flex-wrap: wrap; gap: 8px; font: 600 11.5px var(--mono); color: #cde2d6; }
+    .e-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+    .e-note { font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    .table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .table th, .table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+    .table th { color: var(--muted); font-weight: 650; font-size: 11.5px; white-space: nowrap; background: rgba(13, 25, 26, 0.45); }
+    .table tbody tr:hover { background: rgba(255, 255, 255, 0.02); }
+    .table td code { font-family: var(--mono); font-size: 11.5px; color: #f0d89d; }
+
+    /* Architecture */
+    .arch-list { display: grid; gap: 11px; }
+    .arch-row { display: grid; gap: 5px; padding: 10px 12px; border-radius: 9px; background: #142526; border: 1px solid var(--line-soft); }
+    .arch-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .arch-head strong { color: #fff1cc; font-size: 13.5px; }
+    .arch-head span { font: 700 12px var(--mono); color: #cfe2d7; }
+    .arch-track { height: 8px; border-radius: 999px; background: #0d191a; overflow: hidden; }
+    .arch-fill { height: 100%; border-radius: 999px; }
+    .arch-desc { font-size: 12px; color: var(--muted); }
+
+    /* Weather / Talent / Scenery */
+    .talent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 11px; }
+    .talent-card { padding: 12px 14px; border-radius: 10px; background: #142526; border: 1px solid var(--line-soft); border-left: 3px solid var(--tcol, var(--gold)); display: grid; gap: 6px; }
+    .talent-tiers { display: flex; flex-wrap: wrap; gap: 5px; }
+    .weather-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .w-chip { padding: 4px 10px; border-radius: 8px; font-size: 12px; background: #122122; border: 1px solid var(--line-soft); display: inline-flex; align-items: center; gap: 6px; }
+    .w-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+    /* Todo */
+    .todo-add { display: grid; grid-template-columns: minmax(0, 1fr) 128px 96px auto; gap: 8px; }
+    .todo-list { display: grid; gap: 8px; }
+    .todo-item { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line-soft); background: #142526; transition: border-color 0.14s ease, opacity 0.14s ease; }
+    .todo-item:hover { border-color: var(--line); }
+    .todo-item.done { opacity: 0.56; background: #111f20; }
+    .todo-item.done .todo-title { text-decoration: line-through; color: var(--muted); }
+    .todo-check { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--moss); cursor: pointer; }
+    .todo-main { display: grid; gap: 4px; min-width: 0; }
+    .todo-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .todo-title { font-size: 13.5px; font-weight: 600; color: #f3ead4; }
+    .todo-note { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .todo-del { border: 0; background: transparent; color: #7c968d; cursor: pointer; padding: 2px 6px; border-radius: 5px; font-size: 14px; }
+    .todo-del:hover { color: var(--danger); background: rgba(240, 138, 126, 0.12); }
+
+    /* Timeline */
+    .timeline { display: grid; gap: 12px; position: relative; padding-left: 18px; }
+    .timeline::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: var(--line-soft); }
+    .mile { position: relative; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line-soft); background: #142526; display: grid; gap: 4px; }
+    .mile::before { content: ""; position: absolute; left: -17px; top: 15px; width: 10px; height: 10px; border-radius: 50%; background: var(--moss); border: 2px solid var(--bg); }
+    .mile.current { border-color: rgba(242, 204, 116, 0.6); background: linear-gradient(135deg, #1b312f, #172a2a); }
+    .mile.current::before { background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+    .mile.next::before { background: var(--frost); }
+    .mile-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .mile-head strong { color: #fff0c7; font-size: 13.5px; }
+    .mile-head span { font: 600 11px var(--mono); color: var(--muted); }
+    .mile ul { padding-left: 16px; font-size: 12px; color: #c6d6cc; display: grid; gap: 2px; }
+
+    /* Biome */
+    .biome-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 12px; }
+    .biome-card { padding: 14px; border-radius: 10px; background: #142526; border: 1px solid var(--line-soft); border-top: 3px solid var(--bcolor, var(--moss)); display: grid; gap: 8px; }
+    .biome-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .biome-head strong { font-size: 15px; color: #fff2ce; }
+    .biome-head span { font: 700 11.5px var(--mono); color: var(--bcolor, var(--moss)); }
+    .biome-kv { display: grid; gap: 5px; font-size: 12px; color: #c3d4ca; }
+    .biome-kv b { color: #e8dec2; font-weight: 650; }
+    .status-pill { justify-self: start; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(168, 217, 138, 0.14); border: 1px solid rgba(168, 217, 138, 0.45); color: var(--moss); }
+
+    /* Assets & Commands */
+    .asset-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+    .tower-sheet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+    .asset-card { border-radius: 10px; border: 1px solid var(--line-soft); background: #132324; overflow: hidden; display: grid; transition: border-color 0.15s ease, transform 0.15s ease; }
+    .asset-card:hover { border-color: var(--gold-dim); transform: translateY(-2px); }
+    .asset-thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0d1818; cursor: zoom-in; display: block; }
+    .asset-thumb.contain { object-fit: contain; padding: 6px; background: #0c1718; }
+    .asset-meta { padding: 9px 11px; display: grid; gap: 2px; }
+    .asset-meta strong { font-size: 12.5px; color: #f6ead0; }
+    .asset-meta small { font: 500 11px var(--mono); color: var(--muted); }
+    .tower-asset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); gap: 11px; }
+    .tower-asset-card {
+      border-radius: 10px; border: 1px solid var(--line-soft); border-top: 3px solid var(--bcol, var(--gold));
+      background: #132324; padding: 11px 12px; display: grid; gap: 8px;
+    }
+    .tower-asset-card.is-artisan { border-color: rgba(242, 204, 116, 0.45); background: linear-gradient(145deg, #1b2c29, #132324); }
+    .tower-asset-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .tower-asset-head strong { font-size: 13.5px; color: #fff3d2; }
+    .tower-sprite-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+    .tower-sprite-slot {
+      border-radius: 8px; border: 1px solid #223938; background: #0d191a;
+      padding: 6px 4px 5px; display: grid; justify-items: center; gap: 3px; cursor: zoom-in;
+      transition: border-color 0.14s ease, transform 0.14s ease;
+    }
+    .tower-sprite-slot:hover { border-color: var(--gold); transform: translateY(-1px); }
+    .tower-sprite-slot img { width: 62px; height: 62px; object-fit: contain; image-rendering: pixelated; display: block; }
+    .tower-sprite-slot span { font-size: 11px; color: #e5d8b2; font-weight: 600; text-align: center; line-height: 1.25; }
+    .tower-sprite-slot small { font: 500 10px var(--mono); color: var(--muted); }
+    .cmd-list { display: grid; gap: 8px; }
+    .cmd-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; background: #102020; border: 1px solid var(--line-soft); }
+    .cmd-row small { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 2px; }
+    .cmd-row code { display: block; font: 500 12px/1.4 var(--mono); color: #d6efc4; word-break: break-all; }
+
+    /* Scratchpad */
+    .scratchpad { width: 100%; min-height: 260px; padding: 14px; border-radius: 10px; border: 1px solid var(--line); background: #102020; color: #edf2e6; font: 400 13px/1.65 var(--mono); resize: vertical; outline: none; }
+    .scratchpad:focus { border-color: var(--gold); }
+
+    /* Lightbox & Toast */
+    .lightbox { position: fixed; inset: 0; z-index: 99; background: rgba(6, 13, 14, 0.88); display: grid; place-items: center; padding: 24px; }
+    .lightbox[hidden] { display: none; }
+    .lightbox-inner { max-width: min(1200px, 95vw); max-height: 92vh; display: grid; gap: 10px; justify-items: center; }
+    .lightbox img { max-width: 100%; max-height: 82vh; border-radius: 10px; border: 1px solid var(--gold-dim); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65); background: #0e1c1d; }
+    .lightbox img.pixelated { width: min(360px, 76vw); height: auto; image-rendering: pixelated; padding: 18px; }
+    .lightbox-bar { display: flex; align-items: center; gap: 12px; color: #f6e9c8; font-size: 13px; }
+    .toast { position: fixed; right: 22px; bottom: 22px; z-index: 120; padding: 9px 14px; border-radius: 9px; background: #233f38; border: 1px solid var(--moss); color: #fff6dc; font-size: 12.5px; font-weight: 600; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4); opacity: 0; transform: translateY(8px); pointer-events: none; transition: all 0.2s ease; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 1040px) {
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2, .grid-equal, .domain-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .shell { padding: 12px 12px 34px; }
+      .kpis { grid-template-columns: 1fr; }
+      .todo-add { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-icon" src="./outputs/store/icon-512.png" alt="微光防线图标" onerror="this.style.display='none'" />
+        <div>
+          <div class="brand-title">
+            <h1>微光防线 · 开发者工作台</h1>
+            <span class="ver-badge">v1.2.0 · code 39</span>
+          </div>
+          <p class="brand-sub">
+            MobCat的工作室 · 纯单机无广无氪像素塔防 · <code>com.mosslight.expedition</code> · 人机同源快照：2026-11-29（同步 Agent 摘要：<code>docs/project-status.md</code>）
+          </p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <a class="btn primary" href="https://rep.taptap.cn/542369/1090849/recommend-plan?rec-plan-type=plan" target="_blank" rel="noreferrer">TapTap 推荐计划 ↗</a>
+        <a class="btn" href="https://github.com/CatCatchFish/Mosslight" target="_blank" rel="noreferrer">主仓库 Mosslight ↗</a>
+        <a class="btn" href="https://github.com/CatCatchFish/moss-index" target="_blank" rel="noreferrer">官网 moss-index ↗</a>
+        <button class="btn ghost" id="export-state-btn" type="button" title="导出覆盖 docs/workbench-state.json 后执行 npm run workbench，即可同步给新窗口 Agent">同步导出 JSON</button>
+        <button class="btn ghost" id="export-todo-btn" type="button">导出待办 MD</button>
+      </div>
+    </header>
+
+    <!-- KPI Strip -->
+    <section class="kpis" aria-label="核心进度总览">
+      <button class="kpi" type="button" data-jump="features" style="--accent: var(--moss)">
+        <div class="kpi-label"><span>已完成功能全景</span><span>8 大领域 ✔</span></div>
+        <div class="kpi-val">116 模块 · 4.04 万行</div>
+        <div class="kpi-sub">20 组 Node 单测 192 / 192 全部通过</div>
+      </button>
+      <button class="kpi" type="button" data-jump="catalog" style="--accent: var(--frost)">
+        <div class="kpi-label"><span>核心玩法内容体量</span><span>可检索明细</span></div>
+        <div class="kpi-val">18 关 · 19 塔 · 58 怪</div>
+        <div class="kpi-sub">5 生态 · 38 专精 · 7 机关 · 16 天气 · 19 彩蛋</div>
+      </button>
+      <button class="kpi" type="button" data-jump="overview" style="--accent: var(--gold)">
+        <div class="kpi-label"><span>当前待办完成度</span><span id="kpi-p0-badge">P0 剩余 0</span></div>
+        <div class="kpi-val" id="kpi-progress-text">0 / 0</div>
+        <div class="progress-bar"><div class="progress-fill" id="kpi-progress-bar" style="width: 0%"></div></div>
+      </button>
+      <button class="kpi" type="button" data-jump="assets" style="--accent: var(--ember)">
+        <div class="kpi-label"><span>最新提审安装包与素材</span><span>签名与合规已验</span></div>
+        <div class="kpi-val">v1.2.0 · 57 塔图</div>
+        <div class="kpi-sub">MD5: <code>fbfb01bc...1762372d</code> · 10 宣传图 + 57 像素塔图</div>
+      </button>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs" role="tablist" aria-label="工作台视图">
+      <button class="nav-tab" role="tab" aria-selected="true" data-tab="features">已完成功能全景 <span class="tab-count">8域</span></button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="catalog">关卡、炮塔与怪物明细 <span class="tab-count">95项</span></button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="overview">待办与里程碑 <span class="tab-count" id="tab-open-count">0</span></button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="architecture">生态与代码架构 <span class="tab-count">192测</span></button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="assets">产物、素材与命令 <span class="tab-count">69图</span></button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="ops">TapTap 运营与备忘</button>
+    </nav>
+
+    <!-- TAB 1: Completed Features Panorama -->
+    <section class="panel" id="panel-features">
+      <div class="card">
+        <div class="card-head">
+          <h2>游戏已完成体量速览</h2>
+          <small>以下全部指标由 <code>npm run workbench</code> 直接统计自源码，并与 Agent 摘要 <code>docs/project-status.md</code> 实时同源</small>
+        </div>
+        <div class="pillars">
+          <div class="pillar"><strong>5 章 · 18 关</strong><span>独立地貌与渐进机制</span></div>
+          <div class="pillar"><strong>19 建筑 · 38 专精</strong><span>15 远程塔 + 4 拦截岗哨</span></div>
+          <div class="pillar"><strong>58 种怪物</strong><span>5 大领主 + 11 精英小领主</span></div>
+          <div class="pillar"><strong>16 天气 · 6 联动</strong><span>7 恶劣天气 + 逐塔积雪</span></div>
+          <div class="pillar"><strong>7 机关 · 19 彩蛋</strong><span>主动机关 + 隐藏景物微互动</span></div>
+          <div class="pillar"><strong>10 天赋 · 30 阶</strong><span>满级 45★ · 7 日签到 +18★</span></div>
+          <div class="pillar"><strong>9 首原创 BGM</strong><span>4 区域 + 5 Boss 专属切歌</span></div>
+          <div class="pillar"><strong>192 / 192 ✔</strong><span>20 组 Node 单测全绿</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>八大功能领域详细清单（支持实时检索）</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn ghost" id="expand-all-btn" type="button">全部展开</button>
+            <button class="btn ghost" id="collapse-all-btn" type="button">全部收起</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <div class="filter-row" id="domain-filters">
+            <button class="chip" data-cat="all" aria-pressed="true" type="button">全部领域 (8)</button>
+            <button class="chip" data-cat="核心玩法" aria-pressed="false" type="button">核心玩法</button>
+            <button class="chip" data-cat="关卡与内容" aria-pressed="false" type="button">关卡与内容</button>
+            <button class="chip" data-cat="核心特色" aria-pressed="false" type="button">核心特色</button>
+            <button class="chip" data-cat="成长与留存" aria-pressed="false" type="button">成长与留存</button>
+            <button class="chip" data-cat="视听表现" aria-pressed="false" type="button">视听表现</button>
+            <button class="chip" data-cat="体验与工程" aria-pressed="false" type="button">体验与工程</button>
+          </div>
+          <input class="input search-input" id="feature-search" type="search" placeholder="搜索已完成功能、机制或源码路径（如：积雪、狮鹫、合规）..." />
+        </div>
+        <div class="domain-grid" id="domain-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Detailed Data Catalog -->
+    <section class="panel" id="panel-catalog" hidden>
+      <div class="card">
+        <div class="sub-tabs">
+          <div class="sub-tab-group" id="catalog-subtabs">
+            <button class="sub-tab" data-sub="stages" aria-selected="true" type="button">18 关完整档案 <span class="tab-count">18</span></button>
+            <button class="sub-tab" data-sub="buildings" aria-selected="false" type="button">19 建筑与 38 专精 <span class="tab-count">19</span></button>
+            <button class="sub-tab" data-sub="enemies" aria-selected="false" type="button">58 怪物与领主图鉴 <span class="tab-count">58</span></button>
+            <button class="sub-tab" data-sub="systems" aria-selected="false" type="button">天气 × 天赋 × 19 景物</button>
+          </div>
+          <small style="color:var(--muted)">所有数值与像素立绘均由源码直接导出，点击炮塔图标可高清放大</small>
+        </div>
+
+        <div class="sub-panel" id="sub-stages">
+          <div class="toolbar" style="margin-bottom:10px;">
+            <div class="filter-row" id="stage-region-filters">
+              <button class="chip" data-region="all" aria-pressed="true" type="button">全部 18 关</button>
+              <button class="chip" data-region="0" aria-pressed="false" type="button">1. 林缘岗哨 (01–03)</button>
+              <button class="chip" data-region="1" aria-pressed="false" type="button">2. 苔岸河湾 (04–06)</button>
+              <button class="chip" data-region="2" aria-pressed="false" type="button">3. 弃采矿道 (07–09)</button>
+              <button class="chip" data-region="3" aria-pressed="false" type="button">4. 霜脊高地 (10–12)</button>
+              <button class="chip" data-region="4" aria-pressed="false" type="button">5. 瘴雾毒沼 (13–18)</button>
+            </div>
+            <input class="input search-input" id="stage-search" type="search" placeholder="筛选关名、机关、天气、领主或解锁建筑..." />
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>关卡</th><th>生态章节</th><th>波次 / 初始金 / 地块</th><th>战场机关</th><th>动态天气脚本</th><th>本关解锁建筑</th><th>初见精英 / 领主与新怪</th>
+                </tr>
+              </thead>
+              <tbody id="stages-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sub-panel" id="sub-buildings" hidden>
+          <div class="toolbar" style="margin-bottom:12px;">
+            <div class="filter-row" id="building-filters">
+              <button class="chip" data-bfilter="all" aria-pressed="true" type="button">全部 19 座</button>
+              <button class="chip" data-bfilter="tower" aria-pressed="false" type="button">远程炮塔 (15)</button>
+              <button class="chip" data-bfilter="guard" aria-pressed="false" type="button">拦截岗哨 (4)</button>
+              <button class="chip artisan-chip" data-bfilter="r5" aria-pressed="false" type="button">奇匠特制 (3)</button>
+              <button class="chip" data-bfilter="r0" aria-pressed="false" type="button">林缘岗哨</button>
+              <button class="chip" data-bfilter="r1" aria-pressed="false" type="button">苔岸河湾</button>
+              <button class="chip" data-bfilter="r2" aria-pressed="false" type="button">弃采矿道</button>
+              <button class="chip" data-bfilter="r3" aria-pressed="false" type="button">霜脊高地</button>
+              <button class="chip" data-bfilter="r4" aria-pressed="false" type="button">瘴雾毒沼</button>
+            </div>
+            <input class="input search-input" id="building-search" type="search" placeholder="搜索炮塔名、专精分支或特性（如：奇匠、风标、破甲、对空）..." />
+          </div>
+          <div class="building-grid" id="building-grid"></div>
+        </div>
+
+        <div class="sub-panel" id="sub-enemies" hidden>
+          <div class="toolbar" style="margin-bottom:12px;">
+            <div class="filter-row" id="enemy-filters">
+              <button class="chip" data-efilter="all" aria-pressed="true" type="button">全部 (58)</button>
+              <button class="chip" data-efilter="boss" aria-pressed="false" type="button">大领主 Boss (5)</button>
+              <button class="chip" data-efilter="miniboss" aria-pressed="false" type="button">精英小领主 (11)</button>
+              <button class="chip" data-efilter="airborne" aria-pressed="false" type="button">飞行单位 (7)</button>
+              <button class="chip" data-efilter="armored" aria-pressed="false" type="button">重甲单位 (20)</button>
+              <button class="chip" data-efilter="ability" aria-pressed="false" type="button">主动技能怪 (35)</button>
+            </div>
+            <input class="input search-input" id="enemy-search" type="search" placeholder="搜索怪物名、关卡或机制（如：冰封、潜鳄、卵囊）..." />
+          </div>
+          <div class="enemy-grid" id="enemy-grid"></div>
+        </div>
+
+        <div class="sub-panel" id="sub-systems" hidden>
+          <div style="display:grid; gap:16px;">
+            <div>
+              <h3 style="font-size:14.5px; color:#fff2ce; margin-bottom:8px;">一、16 种天气预设与 7 大恶劣天气化学联动</h3>
+              <div class="weather-chips" id="weather-all-chips" style="margin-bottom:10px;"></div>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead><tr><th>恶劣天气</th><th>实战数值惩罚</th><th>炮塔化学借势（正向反制）</th><th>说明</th></tr></thead>
+                  <tbody id="weather-severe-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <h3 style="font-size:14.5px; color:#fff2ce; margin-bottom:8px;">二、营地微光加护（10 条星辉天赋 · 共 30 阶 / 满级 45★ · 7 日签到赠 18★）</h3>
+              <div class="talent-grid" id="talent-grid"></div>
+            </div>
+            <div>
+              <h3 style="font-size:14.5px; color:#fff2ce; margin-bottom:8px;">三、19 种隐藏景物微互动彩蛋（无教程 / 无冷却条显示，纯探索惊喜）</h3>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead><tr><th>景物名称</th><th>标识</th><th>生态分布</th><th>内置冷却</th><th>点击触发效果</th></tr></thead>
+                  <tbody id="scenery-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Todo & Milestones -->
+    <section class="panel" id="panel-overview" hidden>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>待完成事项清单</h2>
+            <div class="filter-row" id="todo-filters">
+              <button class="chip" data-filter="all" aria-pressed="true" type="button">全部</button>
+              <button class="chip" data-filter="open" aria-pressed="false" type="button">未完成</button>
+              <button class="chip" data-filter="done" aria-pressed="false" type="button">已完成</button>
+              <button class="chip" data-filter="发版提审" aria-pressed="false" type="button">发版提审</button>
+              <button class="chip" data-filter="TapTap运营" aria-pressed="false" type="button">TapTap运营</button>
+              <button class="chip" data-filter="代码迭代" aria-pressed="false" type="button">代码迭代</button>
+            </div>
+          </div>
+
+          <form class="todo-add" id="todo-form">
+            <input class="input" id="todo-input" type="text" placeholder="添加新待办事项，例如：回复 TapTap 评论区第 12 关反馈..." required />
+            <select class="input" id="todo-cat">
+              <option value="发版提审">发版提审</option>
+              <option value="TapTap运营">TapTap运营</option>
+              <option value="代码迭代">代码迭代</option>
+            </select>
+            <select class="input" id="todo-prio">
+              <option value="P0">P0 紧急</option>
+              <option value="P1" selected>P1 本周</option>
+              <option value="P2">P2 规划</option>
+            </select>
+            <button class="btn primary" type="submit">+ 添加</button>
+          </form>
+
+          <div class="todo-list" id="todo-list"></div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:6px;">
+            <small style="color:var(--muted)">浏览器更改存本地；如需让新窗口 Agent 同步看到最新待办，点右上「同步导出 JSON」覆盖 <code>docs/workbench-state.json</code> 后跑 <code>npm run workbench</code>。</small>
+            <button class="btn ghost" id="reset-todo-btn" type="button">从仓库 JSON 重置</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>版本开发里程碑</h2>
+            <small>数据源：<code>docs/workbench-state.json</code></small>
+          </div>
+          <div class="timeline" id="timeline"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Biomes, Architecture & Tests -->
+    <section class="panel" id="panel-architecture" hidden>
+      <div class="card">
+        <div class="card-head">
+          <h2>五大生态区域总览</h2>
+          <small>18 关 · 19 建筑 · 58 怪物 · 5 首领主 BGM</small>
+        </div>
+        <div class="biome-grid">
+          <article class="biome-card" style="--bcolor: #a8d98a">
+            <div class="biome-head"><strong>1. 林缘岗哨</strong><span>第 01–03 关</span></div>
+            <div class="biome-kv">
+              <div><b>核心机关：</b>滚木（第 02 关含首次轻提示）</div>
+              <div><b>解锁建筑：</b>弩箭塔、火炮塔、冰晶塔、兔卫岗哨</div>
+              <div><b>天气联动：</b>林涛疾风 → 弩箭/重弩/缚网借风增程增伤</div>
+              <div><b>领主/精英：</b>松鬃巨豕（小领主）</div>
+            </div>
+            <span class="status-pill">已完成 · 单测通过</span>
+          </article>
+          <article class="biome-card" style="--bcolor: #72bdf2">
+            <div class="biome-head"><strong>2. 苔岸河湾</strong><span>第 04–06 关</span></div>
+            <div class="biome-kv">
+              <div><b>核心机关：</b>水闸（单侧/双侧共享冷却群体减速）</div>
+              <div><b>解锁建筑：</b>燧火塔（第 06 关）</div>
+              <div><b>天气联动：</b>大雨 / 雷暴倾盆 → 雷鸣塔湿润感电 +1/+2 跳</div>
+              <div><b>领主/评价：</b>闸背鼋、莲冠巨蟾、裂谷领主（Boss + TapReview）</div>
+            </div>
+            <span class="status-pill">已完成 · 含领主 BGM</span>
+          </article>
+          <article class="biome-card" style="--bcolor: #f3b469">
+            <div class="biome-head"><strong>3. 弃采矿道</strong><span>第 07–09 关</span></div>
+            <div class="biome-kv">
+              <div><b>核心机关：</b>运矿车（撞断冲锋）+ 兔卫换轨</div>
+              <div><b>解锁建筑：</b>重弩塔、缚网塔、狮鹫巢塔、蓄光棱镜</div>
+              <div><b>天气联动：</b>风沙蔽日（破沙增程）/ 熔烬风暴（燧火火炮助燃）</div>
+              <div><b>领主/精英：</b>熔心钻机、绞链矿傀、熔轨巨擘（Boss）</div>
+            </div>
+            <span class="status-pill">已完成 · 含领主 BGM</span>
+          </article>
+          <article class="biome-card" style="--bcolor: #8fd4ff">
+            <div class="biome-head"><strong>4. 霜脊高地</strong><span>第 10–12 关</span></div>
+            <div class="biome-kv">
+              <div><b>核心机关：</b>双阳镜（显隐破盾）、水闸、连点破冰</div>
+              <div><b>解锁建筑：</b>雷鸣塔、冰雹迫击塔、霜狼犬舍、霜枪塔</div>
+              <div><b>天气联动：</b>暴风雪 → 燧火 2.6 格暖区免冰封 + 冰系碎冰 +22%</div>
+              <div><b>领主/评价：</b>霜角巨犸、霜吼雪怪、霜冕寒鹿、凛冬麋王（Boss）</div>
+            </div>
+            <span class="status-pill">已完成 · 逐塔积雪 + BGM</span>
+          </article>
+          <article class="biome-card" style="--bcolor: #bef567">
+            <div class="biome-head"><strong>5. 瘴雾毒沼</strong><span>第 13–18 关</span></div>
+            <div class="biome-kv">
+              <div><b>核心机关：</b>沉木拦栅、回流闸、沼泽信标</div>
+              <div><b>解锁建筑：</b>苇篷哨舍、盐釉投罐塔、孢匣塔</div>
+              <div><b>天气联动：</b>剧毒瘴暴 → 孢匣多跳远播 / 盐釉扩圈破甲</div>
+              <div><b>领主/精英：</b>古沼树祖、瓮背石蚌、芦影织蛛 + 腐冠瘴母 / 沉堤泽蛟双 Boss</div>
+            </div>
+            <span class="status-pill">已完成 · 双领主 BGM</span>
+          </article>
+        </div>
+      </div>
+
+      <div class="grid-equal">
+        <div class="card">
+          <div class="card-head">
+            <h2>TypeScript 源码架构分布</h2>
+            <small>共 116 个 TS 文件 · 40,419 行核心逻辑 + 5.2K CSS/HTML</small>
+          </div>
+          <div class="arch-list" id="arch-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>20 组自动化测试覆盖矩阵</h2>
+            <small>Node 原生测试（<code>node --test</code>） 192 / 192 全部通过</small>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>测试套件</th><th>用例数</th><th>验证职责</th></tr></thead>
+              <tbody id="tests-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: Builds, Assets & Commands -->
+    <section class="panel" id="panel-assets" hidden>
+      <div class="grid-equal">
+        <div class="card">
+          <div class="card-head">
+            <h2>安装包与文档交付件</h2>
+            <small>位于 <code>outputs/</code> 与 <code>outputs/store/</code></small>
+          </div>
+          <table class="table">
+            <thead><tr><th>产物</th><th>说明</th><th>状态</th></tr></thead>
+            <tbody id="artifacts-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>常用开发与构建命令（一键复制）</h2>
+            <small>工作目录：<code>/Users/mac/MasterDegreeSpace/TapGame</code></small>
+          </div>
+          <div class="cmd-list" id="cmd-list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>炮塔与拦截岗哨像素素材库（点击任意单图或总览图高清放大）</h2>
+          <small>共 19 座建筑 · 57 张 144×144 透明底 PNG（<code>docs/previews/towers/</code>）+ 2 张高清总览图</small>
+        </div>
+        <div class="tower-sheet-grid" id="tower-sheet-gallery"></div>
+        <div class="toolbar" style="margin-top:4px;">
+          <div class="filter-row" id="tower-asset-filters">
+            <button class="chip" data-tafilter="all" aria-pressed="true" type="button">全部 19 座 (57图)</button>
+            <button class="chip artisan-chip" data-tafilter="artisan" aria-pressed="false" type="button">奇匠特制 (3座)</button>
+            <button class="chip" data-tafilter="tower" aria-pressed="false" type="button">远程炮塔 (15座)</button>
+            <button class="chip" data-tafilter="guard" aria-pressed="false" type="button">拦截岗哨 (4座)</button>
+          </div>
+          <small style="color:var(--muted)">运行 <code>npm run export:towers</code> 可随时从最新渲染源码重新导出全部像素图</small>
+        </div>
+        <div class="tower-asset-grid" id="tower-asset-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>高清宣传与攻略配图预览（点击大图查看）</h2>
+          <small>10 张 1920×1080 PNG（16:9 统一比例，均小于 4 MB）</small>
+        </div>
+        <div class="asset-gallery" id="asset-gallery"></div>
+      </div>
+    </section>
+
+    <!-- TAB 6: TapTap Ops & Scratchpad -->
+    <section class="panel" id="panel-ops" hidden>
+      <div class="grid-equal">
+        <div class="card">
+          <div class="card-head">
+            <h2>TapTap REP 推荐计划当前草稿</h2>
+            <a class="btn" href="https://rep.taptap.cn/542369/1090849/recommend-plan?rec-plan-type=plan" target="_blank" rel="noreferrer">打开 REP 后台 ↗</a>
+          </div>
+          <table class="table">
+            <tbody>
+              <tr><th>计划名称</th><td><code>微光防线-v1.2.0推广测试</code></td></tr>
+              <tr><th>推荐对象</th><td>微光防线（测试） · ID <code>1090849</code></td></tr>
+              <tr><th>总预算 / 每日预算</th><td><code>500.00 元</code> / <code>500.00 元</code>（平台要求每日最低 500 元）</td></tr>
+              <tr><th>流量位</th><td>仅勾选 <b>TapTap 首页</b>（站外需先上传素材授权）</td></tr>
+              <tr><th>竞价策略与出价</th><td><b>匀速跑量</b> · <code>7.00 元/转化</code>（官方单机基准价，范围 5–500）</td></tr>
+              <tr><th>建议时段</th><td>午休 <code>12:00–14:00</code> + 晚间 <code>19:00–23:00</code>，或周五晚至周日</td></tr>
+              <tr><th>投放时机建议</th><td>建议等 <b>v1.2.0 过审上线</b> 后再开启投放，留存与好评转化更好</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>TapTap 站内免费流量动作表</h2>
+            <small>14 天拉流节奏参考</small>
+          </div>
+          <table class="table">
+            <thead><tr><th>阶段</th><th>核心动作</th><th>目标资源位</th></tr></thead>
+            <tbody>
+              <tr><td><span class="tag p0">D1–D2</span></td><td>提审 v1.2.0 APK + 更新商店亮点与规范更新日志（奇匠三塔 / 7 日签到 / 10 路加护）</td><td>「最近更新」入口 &amp; 转化率提升</td></tr>
+              <tr><td><span class="tag p0">D3–D4</span></td><td>发《官方三星通关攻略》（配封面图 + 6 实机图）并置顶加精</td><td>降低前 6 关流失、保住评分底盘</td></tr>
+              <tr><td><span class="tag p1">D4–D5</span></td><td>发首篇《开发者日志》（逐塔积雪 + 听劝改版 + 炮塔图谱）</td><td>吃进 TapTap 社区 Feeds 推荐流</td></tr>
+              <tr><td><span class="tag p1">D6–D10</span></td><td>看 TapDB 通关/退关漏斗 + 100% 回复评论区 + 向运营自荐专题</td><td>编辑推荐 / 宝藏独立单机专题</td></tr>
+              <tr><td><span class="tag p2">D11–D14</span></td><td>剪 15–30 秒暴雪融雪/滚木清怪短片发 B 站、小红书引导搜 TapTap</td><td>站外高留存导流撬动站内二次推流</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>TapTap 开发者后台待接入功能矩阵（拉流 × 留存）</h2>
+          <a class="btn" href="https://developer.taptap.cn/v3/542369/app/1090849/service/compliance-certification" target="_blank" rel="noreferrer">打开开发者后台 ↗</a>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr><th>优先级</th><th>类别</th><th>功能模块（后台路径）</th><th>当前状态</th><th>核心收益与接入方案</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><span class="tag p0">P0</span></td><td><span class="tag cat">零代码运营</span></td><td><b>新版本运营</b>（数据 &amp; 表现 → 新版本运营）</td><td>待绑定 v1.2.0</td><td>v1.2.0 过审即配，吃满 7 天首页/详情页/搜索页/我的游戏 4 个免费曝光位</td></tr>
+              <tr><td><span class="tag p0">P0</span></td><td><span class="tag cat">零代码运营</span></td><td><b>官方消息推送</b>（互动运营 → 官方消息推送）</td><td>57 关注 · 本周 1/1 可用</td><td>历史已发 0 条；v1.2.0 上线后推送新版本亮点（奇匠三塔 / 7 日签到 / 10 路加护）召回关注玩家</td></tr>
+              <tr><td><span class="tag p1">P1</span></td><td><span class="tag cat">零代码运营</span></td><td><b>活动或公告 / 游戏攻略 / 调查问卷</b>（互动运营）</td><td>0 公告 · 0/10 攻略 · 0 问卷</td><td>补公告提详情页转化（当前 0.2%）；拆 10 篇攻略解锁攻略 Tab；挂 3 题短问卷</td></tr>
+              <tr><td><span class="tag p1">P1</span></td><td><span class="tag ember">试玩入口</span></td><td><b>免安装试玩</b>（MiniApp <code>tapmcnm2srtgxihcmk</code>）</td><td>加载完成率 88.89%</td><td>完成率远高于 APK 直接下载，保持免安装试玩同步至 v1.2.0 放大首页推荐转化</td></tr>
+              <tr><td><span class="tag p1">P1</span></td><td><span class="tag p2">TapSDK</span></td><td><b>可选 TapTap 登录 + 云存档</b>（游戏服务）</td><td>登录已开(0量) · 云存档待开</td><td>设置页可选同步，不破坏离线免登录体验；防换机丢档并解锁成就/排行榜前置（v1.2.1）</td></tr>
+              <tr><td><span class="tag p1">P1</span></td><td><span class="tag p2">TapSDK</span></td><td><b>成就与白金徽章</b>（游戏服务 → 成就）</td><td>待开启</td><td>吃「成就党定向曝光」与白金徽章；适配 5 Boss/54★/19 彩蛋/暴雪暖区等 15–20 项（v1.2.1）</td></tr>
+              <tr><td><span class="tag p2">P2</span></td><td><span class="tag p2">TapSDK</span></td><td><b>内嵌动态 &amp; 排行榜</b>（游戏服务）</td><td>动态已开未接包 · 榜单待开</td><td>接入 <code>tap-moment</code> 提升社区活跃；排行榜随 v1.3.0 无尽模式/挑战词条同步上线</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>开发者随手备忘录（自动保存本地）</h2>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <small id="note-status">已同步本地</small>
+            <button class="btn" id="download-note-btn" type="button">导出 .md 文件</button>
+          </div>
+        </div>
+        <textarea class="scratchpad" id="scratchpad" placeholder="在这里随手记录 TapTap 评论区反馈、下个版本灵感、关卡数值微调想法..."></textarea>
+      </div>
+    </section>
+  </div>
+
+  <!-- Image Lightbox -->
+  <div class="lightbox" id="lightbox" hidden>
+    <div class="lightbox-inner">
+      <img id="lightbox-img" src="" alt="" />
+      <div class="lightbox-bar">
+        <span id="lightbox-caption"></span>
+        <button class="btn" id="lightbox-close" type="button">关闭 (Esc)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script>
+    const DATA = {"generatedAt":"2026-11-29","version":"v1.2.0","versionCode":39,"totalTsFiles":116,"totalTsLines":40419,"totalTests":192,"stages":[{"id":"01","chapter":0,"chapterName":"林缘岗哨","name":"林场初哨","waves":5,"gold":220,"plots":9,"devices":"纯阵地防守","weather":"晴朗 → W4 林风","hasSevere":false,"unlocks":["弩箭塔","火炮塔","冰晶塔"],"newEnemiesCount":2,"newEnemies":["苔泥怪","疾行虫"],"notable":[]},{"id":"02","chapter":0,"chapterName":"林缘岗哨","name":"松溪营地","waves":6,"gold":250,"plots":12,"devices":"滚木","weather":"林风 → W5 林涛疾风","hasSevere":true,"unlocks":[],"newEnemiesCount":2,"newEnemies":["松针跳鼠","年轮树灵"],"notable":[]},{"id":"03","chapter":0,"chapterName":"林缘岗哨","name":"苇桥渡口","waves":7,"gold":300,"plots":19,"devices":"滚木","weather":"河雾 → W4 林涛疾风 → W5 河雾 → W7 林涛疾风","hasSevere":true,"unlocks":["兔卫岗哨"],"newEnemiesCount":2,"newEnemies":["松鬃巨豕","苔背獾"],"notable":[{"name":"松鬃巨豕","boss":false}]},{"id":"04","chapter":1,"chapterName":"苔岸河湾","name":"灯闸长桥","waves":7,"gold":335,"plots":22,"devices":"水闸","weather":"河雾 → W2 细雨 → W4 大雨 → W5 河雾 → W7 雷暴倾盆","hasSevere":true,"unlocks":[],"newEnemiesCount":5,"newEnemies":["桥苔蛙","芦溪蝾螈","渡灯蜗","苇哨蟹","闸背鼋"],"notable":[{"name":"闸背鼋","boss":false}]},{"id":"05","chapter":1,"chapterName":"苔岸河湾","name":"睡莲浅滩","waves":8,"gold":395,"plots":24,"devices":"水闸","weather":"河雾 → W2 细雨 → W5 大雨 → W6 细雨 → W8 雷暴倾盆","hasSevere":true,"unlocks":[],"newEnemiesCount":3,"newEnemies":["浮叶水黾","水镜虾","莲冠巨蟾"],"notable":[{"name":"莲冠巨蟾","boss":false}]},{"id":"06","chapter":1,"chapterName":"苔岸河湾","name":"翡翠林地","waves":10,"gold":440,"plots":12,"devices":"纯阵地防守","weather":"河雾 → W3 细雨 → W6 大雨 → W9 雷暴倾盆","hasSevere":true,"unlocks":["燧火塔"],"newEnemiesCount":3,"newEnemies":["雾翅蛾","岩壳兽","裂谷领主"],"notable":[{"name":"裂谷领主","boss":true}]},{"id":"07","chapter":2,"chapterName":"弃采矿道","name":"赭岩旧矿","waves":9,"gold":490,"plots":16,"devices":"纯阵地防守","weather":"沙尘 → W6 风沙蔽日 → W7 沙尘 → W9 风沙蔽日","hasSevere":true,"unlocks":["重弩塔","缚网塔"],"newEnemiesCount":6,"newEnemies":["矿灯鼹","矿屑爬虫","煤翎蝠","炉渣矿车","铆钉螨","熔心钻机"],"notable":[{"name":"熔心钻机","boss":false}]},{"id":"08","chapter":2,"chapterName":"弃采矿道","name":"绞盘矿廊","waves":9,"gold":535,"plots":19,"devices":"运矿车","weather":"沙尘 → W5 风沙蔽日 → W8 熔烬风暴","hasSevere":true,"unlocks":["狮鹫巢塔"],"newEnemiesCount":2,"newEnemies":["磁壳甲虫","绞链矿傀"],"notable":[{"name":"绞链矿傀","boss":false}]},{"id":"09","chapter":2,"chapterName":"弃采矿道","name":"分岔矿站","waves":11,"gold":620,"plots":30,"devices":"运矿车","weather":"沙尘 → W6 风沙蔽日 → W8 沙尘 → W10 熔烬风暴","hasSevere":true,"unlocks":["蓄光棱镜"],"newEnemiesCount":1,"newEnemies":["熔轨巨擘"],"notable":[{"name":"熔轨巨擘","boss":true}]},{"id":"10","chapter":3,"chapterName":"霜脊高地","name":"霜脊渡口","waves":9,"gold":650,"plots":12,"devices":"纯阵地防守","weather":"小雪 → W4 阵雪 → W6 暴风雪 → W7 阵雪 → W9 暴风雪","hasSevere":true,"unlocks":["雷鸣塔","冰雹迫击塔","霜狼犬舍"],"newEnemiesCount":7,"newEnemies":["雪原冰兔","霜翼鳐","雪冠犀","霜灯灵","冰帆貂","霜角巨犸","霜刺豪猪"],"notable":[{"name":"霜角巨犸","boss":false}]},{"id":"11","chapter":3,"chapterName":"霜脊高地","name":"照雪双桥","waves":10,"gold":680,"plots":19,"devices":"双阳镜","weather":"小雪 → W5 阵雪 → W9 暴风雪","hasSevere":true,"unlocks":["霜枪塔"],"newEnemiesCount":2,"newEnemies":["镜甲岩羊","雪帚狐"],"notable":[]},{"id":"12","chapter":3,"chapterName":"霜脊高地","name":"冰脊哨台","waves":10,"gold":720,"plots":18,"devices":"水闸","weather":"小雪 → W4 阵雪 → W7 暴风雪","hasSevere":true,"unlocks":[],"newEnemiesCount":6,"newEnemies":["寒岩雪傀","冰脊雪熊","霜铃鸮","霜冕寒鹿","霜吼雪怪","凛冬麋王"],"notable":[{"name":"霜冕寒鹿","boss":false},{"name":"霜吼雪怪","boss":false},{"name":"凛冬麋王","boss":true}]},{"id":"13","chapter":4,"chapterName":"瘴雾毒沼","name":"瘴缘渡桥","waves":9,"gold":760,"plots":25,"devices":"沉木拦栅","weather":"毒瘴 → W6 剧毒瘴暴 → W7 毒瘴 → W8 剧毒瘴暴","hasSevere":true,"unlocks":[],"newEnemiesCount":5,"newEnemies":["沼枝树精","泥沼潜鳄","蔓骨毒蛇","腐根菌巨兽","浮囊瘴母"],"notable":[]},{"id":"14","chapter":4,"chapterName":"瘴雾毒沼","name":"芦湾折汊","waves":9,"gold":820,"plots":21,"devices":"回流闸","weather":"毒瘴 → W8 剧毒瘴暴","hasSevere":true,"unlocks":["苇篷哨舍"],"newEnemiesCount":3,"newEnemies":["藻褶弹涂鱼","鞭须泥鲶","古沼树祖"],"notable":[{"name":"古沼树祖","boss":false}]},{"id":"15","chapter":4,"chapterName":"瘴雾毒沼","name":"泥炭孤岛","waves":9,"gold":885,"plots":21,"devices":"回流闸 / 沼泽信标","weather":"毒瘴 → W8 剧毒瘴暴","hasSevere":true,"unlocks":["盐釉投罐塔"],"newEnemiesCount":2,"newEnemies":["泥盾蝲蛄","瓮背石蚌"],"notable":[{"name":"瓮背石蚌","boss":false}]},{"id":"16","chapter":4,"chapterName":"瘴雾毒沼","name":"雾脊双岸","waves":10,"gold":950,"plots":23,"devices":"沼泽信标","weather":"毒瘴 → W9 剧毒瘴暴","hasSevere":true,"unlocks":["孢匣塔"],"newEnemiesCount":1,"newEnemies":["灯囊沼蛾"],"notable":[]},{"id":"17","chapter":4,"chapterName":"瘴雾毒沼","name":"沉篱芦荡","waves":10,"gold":1015,"plots":28,"devices":"沼泽信标 / 回流闸","weather":"毒瘴 → W9 剧毒瘴暴","hasSevere":true,"unlocks":[],"newEnemiesCount":5,"newEnemies":["芦影织蛛","腐冠瘴母","芦影卵囊","芦影蛛幼体","活体孢囊"],"notable":[{"name":"芦影织蛛","boss":false},{"name":"腐冠瘴母","boss":true}]},{"id":"18","chapter":4,"chapterName":"瘴雾毒沼","name":"苔礁哨堡","waves":11,"gold":1080,"plots":25,"devices":"回流闸 / 沼泽信标","weather":"毒瘴 → W10 剧毒瘴暴","hasSevere":true,"unlocks":[],"newEnemiesCount":1,"newEnemies":["沉堤泽蛟"],"notable":[{"name":"沉堤泽蛟","boss":true}]}],"buildings":[{"id":"arrow","kind":"tower","name":"弩箭塔","role":"快速单体","region":0,"regionName":"林缘岗哨","unlock":"01","cost":70,"color":"#ffdc94","img":"./docs/previews/towers/arrow-base.png","paths":[{"key":"sniper","name":"猎隼弩","detail":"射得更远，单发 71 伤害","cost":108,"img":"./docs/previews/towers/arrow-sniper.png"},{"key":"volley","name":"连发弩","detail":"连续快射，擅长截击轻型快怪","cost":105,"img":"./docs/previews/towers/arrow-volley.png"}]},{"id":"cannon","kind":"tower","name":"火炮塔","role":"爆炸溅射","region":0,"regionName":"林缘岗哨","unlock":"01","cost":105,"color":"#ff9764","img":"./docs/previews/towers/cannon-base.png","paths":[{"key":"blast","name":"重爆炮","detail":"89 点范围伤害，爆炸半径 1.85 格","cost":125,"img":"./docs/previews/towers/cannon-blast.png"},{"key":"quake","name":"震地炮","detail":"对爆炸范围内敌人减速 40%","cost":115,"img":"./docs/previews/towers/cannon-quake.png"}]},{"id":"frost","kind":"tower","name":"冰晶塔","role":"减速控场","region":0,"regionName":"林缘岗哨","unlock":"01","cost":90,"color":"#9df1f6","img":"./docs/previews/towers/frost-base.png","paths":[{"key":"chill","name":"寒潮晶柱","detail":"同时减速目标周围的敌人","cost":110,"img":"./docs/previews/towers/frost-chill.png"},{"key":"shatter","name":"碎晶尖塔","detail":"对减速中的目标造成双倍伤害","cost":105,"img":"./docs/previews/towers/frost-shatter.png"}]},{"id":"guard-post","kind":"guard","name":"兔卫岗哨","role":"兔卫小队 · 地面拦截","region":0,"regionName":"林缘岗哨","unlock":"03","cost":85,"color":"#c5dca5","flying":false,"img":"./docs/previews/towers/guard-post-base.png","paths":[{"key":"shield","name":"堤盾班","detail":"4 名兔卫 · 反击伤害降低 35% · 半径 3 格","cost":120,"img":"./docs/previews/towers/guard-post-shield.png","mastery":"4阶精通（+130金）"},{"key":"spear","name":"苇枪队","detail":"优先近刺 · 闲时投枪 7 伤害 · 可对空","cost":115,"img":"./docs/previews/towers/guard-post-spear.png","mastery":"4阶精通（+135金）"}]},{"id":"ember","kind":"tower","name":"燧火塔","role":"持续灼烧","region":1,"regionName":"苔岸河湾","unlock":"06","cost":85,"color":"#f39958","img":"./docs/previews/towers/ember-base.png","paths":[{"key":"wildfire","name":"散火炉","detail":"火星溅射，能同时点燃靠近的敌人","cost":112,"img":"./docs/previews/towers/ember-wildfire.png"},{"key":"coal","name":"长明炉","detail":"延长燃烧时间，灼伤高生命目标","cost":105,"img":"./docs/previews/towers/ember-coal.png"}]},{"id":"ballista","kind":"tower","name":"重弩塔","role":"远射破甲","region":2,"regionName":"弃采矿道","unlock":"07","cost":125,"color":"#ffdbac","img":"./docs/previews/towers/ballista-base.png","paths":[{"key":"piercer","name":"破甲弩","detail":"重甲敌人承受 1.75 倍伤害","cost":132,"img":"./docs/previews/towers/ballista-piercer.png"},{"key":"repeater","name":"机簧弩","detail":"更快装填，兼顾快速小队","cost":120,"img":"./docs/previews/towers/ballista-repeater.png"}]},{"id":"net","kind":"tower","name":"缚网塔","role":"连续发射短矢 · 辅助捕网","region":2,"regionName":"弃采矿道","unlock":"07","cost":100,"color":"#dcce9b","img":"./docs/previews/towers/net-base.png","paths":[{"key":"sinker","name":"坠索","detail":"重型短矢，辅助捕网使单体落地 2.9 秒","cost":120,"img":"./docs/previews/towers/net-sinker.png"},{"key":"scatter","name":"散网","detail":"短矢发射更快，辅助捕网最多罩住 3 个飞行目标","cost":125,"img":"./docs/previews/towers/net-scatter.png"}]},{"id":"griffin-roost","kind":"guard","name":"狮鹫巢塔","role":"两只狮鹫 · 远距离对空、对地拦截","region":2,"regionName":"弃采矿道","unlock":"08","cost":125,"color":"#b9d8f4","flying":true,"img":"./docs/previews/towers/griffin-roost-base.png","paths":[{"key":"talon","name":"合翼锐爪","detail":"两只合成一只 · 可拦 3 敌 · 38 伤害 · 反击减伤 24%","cost":130,"img":"./docs/previews/towers/griffin-roost-talon.png","mastery":"4阶精通（+155金）"},{"key":"wingpair","name":"霜翼编队","detail":"加派一只幼年狮鹫 · 两波后成年并强化","cost":135,"img":"./docs/previews/towers/griffin-roost-wingpair.png","mastery":"4阶精通（+155金）"}]},{"id":"prism","kind":"tower","name":"蓄光棱镜","role":"锁定同一敌人，持续照射增伤","region":2,"regionName":"弃采矿道","unlock":"09","cost":115,"color":"#acebd2","img":"./docs/previews/towers/prism-base.png","paths":[{"key":"concentrate","name":"聚束","detail":"1.05 秒即可蓄满，满蓄光束对重甲更有效","cost":135,"img":"./docs/previews/towers/prism-concentrate.png"},{"key":"refraction","name":"折光","detail":"满蓄后向近邻分出一束光","cost":130,"img":"./docs/previews/towers/prism-refraction.png"}]},{"id":"storm","kind":"tower","name":"雷鸣塔","role":"连锁闪电","region":3,"regionName":"霜脊高地","unlock":"10","cost":115,"color":"#c8b8ff","img":"./docs/previews/towers/storm-base.png","paths":[{"key":"fork","name":"岔雷针","detail":"一次最多跳跃四次，适合长队","cost":128,"img":"./docs/previews/towers/storm-fork.png"},{"key":"surge","name":"雷涌柱","detail":"跳跃次数较少，单次伤害更高","cost":120,"img":"./docs/previews/towers/storm-surge.png"}]},{"id":"hail-mortar","kind":"tower","name":"冰雹迫击塔","role":"远距冰雹溅射与减速","region":3,"regionName":"霜脊高地","unlock":"10","cost":120,"color":"#8ed8f5","img":"./docs/previews/towers/hail-mortar-base.png","paths":[{"key":"avalanche","name":"雪崩重臼","detail":"大范围冰岩砸击，强效减速整片敌群","cost":135,"img":"./docs/previews/towers/hail-mortar-avalanche.png"},{"key":"glacier","name":"冰裂速臼","detail":"装填更快，对已减速目标造成额外碎冰伤害","cost":125,"img":"./docs/previews/towers/hail-mortar-glacier.png"}]},{"id":"frost-kennel","kind":"guard","name":"霜狼犬舍","role":"霜狼猎手 · 地面疾速寒霜拦截","region":3,"regionName":"霜脊高地","unlock":"10","cost":110,"color":"#a8e0f5","flying":false,"img":"./docs/previews/towers/frost-kennel-base.png","paths":[{"key":"pack","name":"雪狼群阵","detail":"3 只霜狼协同拦截 · 扑咬附带寒霜减速","cost":125,"img":"./docs/previews/towers/frost-kennel-pack.png","mastery":"4阶精通（+140金）"},{"key":"dire","name":"冰鬃头狼","detail":"合成 1 只巨型头狼 · 可拦 2 敌 · 高血抗伤并强效减速","cost":130,"img":"./docs/previews/towers/frost-kennel-dire.png","mastery":"4阶精通（+150金）"}]},{"id":"glaze-lance","kind":"tower","name":"霜枪塔","role":"破甲霜枪 · 追击减速目标","region":3,"regionName":"霜脊高地","unlock":"11","cost":115,"color":"#bcecff","img":"./docs/previews/towers/glaze-lance-base.png","paths":[{"key":"skewer","name":"贯冰长枪","detail":"超远距重型冰枪，专克重甲与受寒大怪","cost":135,"img":"./docs/previews/towers/glaze-lance-skewer.png"},{"key":"flurry","name":"连霜齐射","detail":"高速冰针并向近邻弹射，压制密集编队","cost":125,"img":"./docs/previews/towers/glaze-lance-flurry.png"}]},{"id":"reed-post","kind":"guard","name":"苇篷哨舍","role":"水獭筏卫 · 地面拦截，立桨抵抗位移","region":4,"regionName":"瘴雾毒沼","unlock":"14","cost":100,"color":"#dfb58a","flying":false,"img":"./docs/previews/towers/reed-post-base.png","paths":[{"key":"fixed-bank","name":"固堤班","detail":"3 名筏卫，接战 0.45 秒即可立桨抵消位移","cost":125,"img":"./docs/previews/towers/reed-post-fixed-bank.png","mastery":"4阶精通：系缆阵"},{"key":"mud-patrol","name":"探滩队","detail":"两名筏卫首次接战可踏前补一桨，各自冷却 6 秒","cost":120,"img":"./docs/previews/towers/reed-post-mud-patrol.png","mastery":"4阶精通：双桨巡卫"}]},{"id":"salt-caster","kind":"tower","name":"盐釉投罐塔","role":"溅射 · 盐釉降低护甲减伤","region":4,"regionName":"瘴雾毒沼","unlock":"15","cost":115,"color":"#ead6ad","img":"./docs/previews/towers/salt-caster-base.png","paths":[{"key":"thick-glaze","name":"厚釉破甲","detail":"82 冲击伤害 · 护甲减伤降低 18 个百分点，持续 4 秒","cost":130,"img":"./docs/previews/towers/salt-caster-thick-glaze.png"},{"key":"salt-rain","name":"分罐盐雨","detail":"向两个不同目标投罐 · 每个敌人每轮最多承受一次冲击","cost":125,"img":"./docs/previews/towers/salt-caster-salt-rain.png"}]},{"id":"spore-caster","kind":"tower","name":"孢匣塔","role":"毒孢 · 倒地后向近邻传播","region":4,"regionName":"瘴雾毒沼","unlock":"16","cost":120,"color":"#b9d879","img":"./docs/previews/towers/spore-caster-base.png","paths":[{"key":"burst-spores","name":"爆孢","detail":"倒地爆发 34 点范围伤害 · 传播缩至最近一跳","cost":130,"img":"./docs/previews/towers/spore-caster-burst-spores.png"},{"key":"parasitic-spores","name":"寄生","detail":"毒孢持续 5.5 秒 · 最多向近邻传播三跳","cost":135,"img":"./docs/previews/towers/spore-caster-parasitic-spores.png"}]},{"id":"wind-vane","kind":"tower","name":"风标回旋塔","role":"往返穿透 · 全气候变身风刃","region":5,"regionName":"奇匠特制","unlock":"奇匠","cost":110,"color":"#c9e4c5","img":"./docs/previews/towers/wind-vane-base.png","paths":[{"key":"twin-gale","name":"双轮切风","detail":"交错甩出 2 枚风刃，形成 X 型双段交叉火力网","cost":125,"img":"./docs/previews/towers/wind-vane-twin-gale.png"},{"key":"reaper-vane","name":"逆风巨镰","detail":"大型风刃在折返点悬停绞杀 0.85 秒后再回切","cost":130,"img":"./docs/previews/towers/wind-vane-reaper-vane.png"}]},{"id":"chime-belfry","kind":"tower","name":"鸣钟共鸣塔","role":"节拍鼓舞 · 第 4 响震退共鸣","region":5,"regionName":"奇匠特制","unlock":"奇匠","cost":105,"color":"#e8c87a","img":"./docs/previews/towers/chime-belfry-base.png","paths":[{"key":"echo-bell","name":"回音铜钟","detail":"第 4 响触发 0.5 秒双连震退，强效打断冲锋与漏线","cost":125,"img":"./docs/previews/towers/chime-belfry-echo-bell.png"},{"key":"beacon-bell","name":"领航灯钟","detail":"鼓舞扩至 2.8 格（+16% 攻速），额外缓和 20% 恶劣天气惩罚","cost":130,"img":"./docs/previews/towers/chime-belfry-beacon-bell.png"}]},{"id":"cloud-jar","kind":"tower","name":"云罐捕天塔","role":"采天象装罐 · 路径气象地雷","region":5,"regionName":"奇匠特制","unlock":"奇匠","cost":115,"color":"#a9d6e5","img":"./docs/previews/towers/cloud-jar-base.png","paths":[{"key":"chain-jars","name":"连环串罐","detail":"上限升至 4 枚，1.35 格内多米诺连锁引爆且半径 +20%","cost":130,"img":"./docs/previews/towers/cloud-jar-chain-jars.png"},{"key":"pressure-jar","name":"高压晴雨罐","detail":"投掷超大高压罐：2.2 格持续 4.5 秒领域，波及低空飞行怪","cost":135,"img":"./docs/previews/towers/cloud-jar-pressure-jar.png"}]}],"enemies":[{"id":"slime","name":"苔泥怪","stage":"01","chapter":0,"chapterName":"林缘岗哨","hp":64,"speed":1.36,"reward":7,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"没长脚，照样能把自己弹过整条峡谷。"},{"id":"runner","name":"疾行虫","stage":"01","chapter":0,"chapterName":"林缘岗哨","hp":54,"speed":2.27,"reward":8,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"眨眼就能拐过弯。冰晶塔最擅长坏它的好事。"},{"id":"pine-hopper","name":"松针跳鼠","stage":"02","chapter":0,"chapterName":"林缘岗哨","hp":50,"speed":2.4,"reward":8,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"hop","abilityLabel":"蓄力跳跃","note":"先伏低身体，再蹬地跳远，落地带起松针。冰晶塔能压低它跳跃时的速度。"},{"id":"stump-spirit","name":"年轮树灵","stage":"02","chapter":0,"chapterName":"林缘岗哨","hp":149,"speed":1,"reward":11,"boss":false,"miniboss":false,"airborne":false,"armored":true,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"走得很慢，厚树皮会削弱直击伤害，重弩和持续灼烧更有效。"},{"id":"pine-boar","name":"松鬃巨豕","stage":"03","chapter":0,"chapterName":"林缘岗哨","hp":475,"speed":0.92,"reward":34,"boss":false,"miniboss":true,"airborne":false,"armored":true,"regen":false,"enrage":true,"ability":"rally","abilityLabel":"战吼加速","note":"林缘岗哨的小领主。每隔片刻仰头低吼，让附近同路同伴短暂加速；半血后竖起松鬃狂怒提速。突围立即判负。"},{"id":"moss-badger","name":"苔背獾","stage":"03","chapter":0,"chapterName":"林缘岗哨","hp":106,"speed":1.25,"reward":9,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"burrow","abilityLabel":"潜地减伤","note":"被兔卫拦住时先刨土，随后短暂潜入地下并获得减伤。出土后有较长间隔，趁此时重新拦截。"},{"id":"weir-turtle","name":"闸背鼋","stage":"04","chapter":1,"chapterName":"苔岸河湾","hp":960,"speed":0.8,"reward":39,"boss":false,"miniboss":true,"airborne":false,"armored":true,"regen":false,"enrage":true,"ability":"guard-cycle","abilityLabel":"开合护甲","note":"合甲时会重踏桥面，水浪能波及附近兔卫。甲片打开时适合集火，半血后它会加速并减轻减速效果。突围立即判负。"},{"id":"reed-crab","name":"苇哨蟹","stage":"04","chapter":1,"chapterName":"苔岸河湾","hp":91,"speed":1.48,"reward":9,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"rally","abilityLabel":"战吼加速","note":"举起橙钳吹哨，让附近的同批怪物短时加速。看到举钳就可以优先集火。"},{"id":"ferry-snail","name":"渡灯蜗","stage":"04","chapter":1,"chapterName":"苔岸河湾","hp":151,"speed":1.08,"reward":11,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"shell","abilityLabel":"首击护壳","note":"灯亮时，铜壳能替它挡下一次重击。壳碎后灯会熄灭，蜗身也会露出来。"},{"id":"weir-frog","name":"桥苔蛙","stage":"04","chapter":1,"chapterName":"苔岸河湾","hp":93,"speed":1.52,"reward":10,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"hop","abilityLabel":"蓄力跳跃","note":"蹲低鼓起腮帮后，会沿桥面跳出一大步，落地溅起水点。"},{"id":"reed-newt","name":"芦溪蝾螈","stage":"04","chapter":1,"chapterName":"苔岸河湾","hp":60,"speed":1.56,"reward":7,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"栖息在苔岸浅滩的敏捷两栖小怪，常成群沿湿滑河道快速推进。"},{"id":"lotus-toad","name":"莲冠巨蟾","stage":"05","chapter":1,"chapterName":"苔岸河湾","hp":960,"speed":0.85,"reward":52,"boss":false,"miniboss":true,"airborne":false,"armored":false,"regen":true,"enrage":false,"ability":"screen","abilityLabel":"群体护盾","note":"苔岸河湾的小领主。鼓腮震水为附近同路同伴套上抵挡首击的莲影护罩，停火片刻后会缓慢回血。突围即败。"},{"id":"mirror-shrimp","name":"水镜虾","stage":"05","chapter":1,"chapterName":"苔岸河湾","hp":117,"speed":1.4,"reward":9,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"screen","abilityLabel":"群体护盾","note":"合拢透明双螯后喷出水幕，使附近同批怪物下一次受到的直击大幅减伤。快射塔适合先消耗水幕。"},{"id":"lily-skater","name":"浮叶水黾","stage":"05","chapter":1,"chapterName":"苔岸河湾","hp":85,"speed":2.48,"reward":10,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"glide","abilityLabel":"过弯滑行","note":"过弯时拨水短暂加速，同时露出脆弱的腹部承受额外伤害，仍可正常拦截。"},{"id":"chief","name":"裂谷领主","stage":"06","chapter":1,"chapterName":"苔岸河湾","hp":1950,"speed":0.77,"reward":48,"boss":true,"miniboss":false,"airborne":false,"armored":true,"regen":false,"enrage":false,"ability":"guard-cycle","abilityLabel":"开合护甲","note":"举起晶槌重砸预警区域，一击击倒范围内兔卫，需及时调整布防避开。胸甲张开时更脆弱，但会为近处重甲护卫套上削弱首击的护盾。突围即败。"},{"id":"guard","name":"岩壳兽","stage":"06","chapter":1,"chapterName":"苔岸河湾","hp":230,"speed":1.02,"reward":12,"boss":false,"miniboss":false,"airborne":false,"armored":true,"regen":false,"enrage":false,"ability":"guard-cycle","abilityLabel":"开合护甲","note":"岩壳合拢时减免部分伤害，背甲张开露出石心时会变得脆弱，适合让兔卫拖住后集火。"},{"id":"moth","name":"雾翅蛾","stage":"06","chapter":1,"chapterName":"苔岸河湾","hp":87,"speed":2.02,"reward":9,"boss":false,"miniboss":false,"airborne":true,"armored":false,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"飞得低，却不怕地上的霜。受到的减速只有一半。"},{"id":"slag-driller","name":"熔心钻机","stage":"07","chapter":2,"chapterName":"弃采矿道","hp":820,"speed":0.8,"reward":51,"boss":false,"miniboss":true,"airborne":false,"armored":true,"regen":false,"enrage":false,"ability":"vent","abilityLabel":"排压灼伤","note":"弃采矿道的小领主。厚重铁甲需重弩破防；被兔卫拦截后炉芯发亮蓄力排压，蓄力期间用冰晶或震地炮命中可打断。突围立即判负。"},{"id":"rivet-mite","name":"铆钉螨","stage":"07","chapter":2,"chapterName":"弃采矿道","hp":168,"speed":1.18,"reward":11,"boss":false,"miniboss":false,"airborne":false,"armored":true,"regen":false,"enrage":false,"ability":"dash","abilityLabel":"蓄力冲锋","note":"轮轴蓄力时橙灯逐盏点亮，随后沿道路冲刺并甩开拦截。蓄力时走得慢，适合让炮塔在那段路集中攻击。"},{"id":"lamp-mole","name":"矿灯鼹","stage":"07","chapter":2,"chapterName":"弃采矿道","hp":132,"speed":1.53,"reward":11,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"dash","abilityLabel":"蓄力冲锋","note":"帽灯先急闪，随后沿矿轨扬尘短冲。冰晶能拖慢它的冲刺。"},{"id":"slag-cart","name":"炉渣矿车","stage":"07","chapter":2,"chapterName":"弃采矿道","hp":287,"speed":0.93,"reward":15,"boss":false,"miniboss":false,"airborne":false,"armored":true,"regen":false,"enrage":false,"ability":"vent","abilityLabel":"排压灼伤","note":"被兔卫拦住后，炉门会先变红，再向近处兔卫喷出炉渣。冰晶或震地炮在蓄力时命中可打断排压。重弩仍可破甲。"},{"id":"cinder-bat","name":"煤翎蝠","stage":"07","chapter":2,"chapterName":"弃采矿道","hp":93,"speed":2.15,"reward":9,"boss":false,"miniboss":false,"airborne":true,"armored":false,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"成小群飞过矿道，地面卫兵无法拦住它。弩箭塔能持续对空，苇枪队也能在空闲时投枪。"},{"id":"ore-crawler","name":"矿屑爬虫","stage":"07","chapter":2,"chapterName":"弃采矿道","hp":58,"speed":2.32,"reward":8,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"在弃采矿道中成群疾走的铁壳爬虫，背甲嵌着微亮矿晶，速度快但身板单薄。"},{"id":"cable-overseer","name":"绞链矿傀","stage":"08","chapter":2,"chapterName":"弃采矿道","hp":1900,"speed":0.88,"reward":55,"boss":false,"miniboss":true,"airborne":false,"armored":true,"regen":false,"enrage":false,"ability":"dash","abilityLabel":"蓄力冲锋","note":"黄色链轮亮起时正在蓄力，接着沿轨冲过兔卫。矿车命中会打断冲势并使其短暂眩晕。突围即败。"},{"id":"magnet-beetle","name":"磁壳甲虫","stage":"08","chapter":2,"chapterName":"弃采矿道","hp":245,"speed":1.25,"reward":15,"boss":false,"miniboss":false,"airborne":false,"armored":true,"regen":false,"enrage":false,"ability":"wing-cycle","abilityLabel":"开甲起飞","note":"合甲时抵挡大半伤害。甲片打开后露出紫芯，随后飞越兔卫和矿车。趁它刚开甲时发车，起飞后用炮塔或苇枪追击。"},{"id":"slag-colossus","name":"熔轨巨擘","stage":"09","chapter":2,"chapterName":"弃采矿道","hp":4700,"speed":0.82,"reward":85,"boss":true,"miniboss":false,"airborne":false,"armored":true,"regen":false,"enrage":true,"ability":"dash","abilityLabel":"蓄力冲锋","note":"弃采矿道的大领主。双炉蒸汽蓄压后会沿矿轨猛冲，运矿绞盘矿车命中可打断冲势并使其短暂眩晕；半血后过热提速。突围即败。"},{"id":"frost-mammoth","name":"霜角巨犸","stage":"10","chapter":3,"chapterName":"霜脊高地","hp":1280,"speed":0.78,"reward":68,"boss":false,"miniboss":true,"airborne":false,"armored":true,"regen":false,"enrage":false,"ability":"guard-cycle","abilityLabel":"开合护甲","note":"霜脊高地的小领主。天生抗寒；被地面卫兵拦住时会高抬双足猛踏震地，重创正前拦截者并震伤周围地面卫兵。霜甲合拢时大幅减伤，散热张甲时更脆弱但会给近处重甲同伴套上冰盾。突围立即判负。"},{"id":"frost-porcupine","name":"霜刺豪猪","stage":"10","chapter":3,"chapterName":"霜脊高地","hp":185,"speed":1.1,"reward":12,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"quills","abilityLabel":"远程齐射","note":"遇到附近的地面拦截单位时会伏低竖刺，向它们所在的位置发射冰刺。冰刺可以躲开，射完后露出的软背适合集火。"},{"id":"wisp","name":"霜灯灵","stage":"10","chapter":3,"chapterName":"霜脊高地","hp":124,"speed":1.52,"reward":10,"boss":false,"miniboss":false,"airborne":true,"armored":false,"regen":true,"enrage":false,"ability":"","abilityLabel":"","note":"超过一息未受伤就会回血。持续灼烧能压住它的恢复。"},{"id":"ram","name":"雪冠犀","stage":"10","chapter":3,"chapterName":"霜脊高地","hp":325,"speed":0.9,"reward":15,"boss":false,"miniboss":false,"airborne":false,"armored":true,"regen":false,"enrage":true,"ability":"","abilityLabel":"","note":"半血后会低头狂奔并减轻减速效果，趁它冲锋前用重弩破甲集火。"},{"id":"ice-sail","name":"冰帆貂","stage":"10","chapter":3,"chapterName":"霜脊高地","hp":108,"speed":2.15,"reward":10,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"glide","abilityLabel":"过弯滑行","note":"平时敏捷奔跑，过弯时展开尾部的冰帆贴地加速滑行。滑行时略微脆弱，天生能减轻部分减速效果。"},{"id":"frost-ray","name":"霜翼鳐","stage":"10","chapter":3,"chapterName":"霜脊高地","hp":96,"speed":1.82,"reward":10,"boss":false,"miniboss":false,"airborne":true,"armored":false,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"宽鳍迎着寒风起伏，遇到空中拦截时收鳍俯冲。缚网能将它拉到地面，让地面卫兵接力拦截。"},{"id":"frost-hare","name":"雪原冰兔","stage":"10","chapter":3,"chapterName":"霜脊高地","hp":54,"speed":2.34,"reward":8,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"雪地疾行的小型快怪，天生略带抗寒，常与冰帆貂结伴抢冲防线缺口。"},{"id":"mirror-ibex","name":"镜甲岩羊","stage":"11","chapter":3,"chapterName":"霜脊高地","hp":235,"speed":1.04,"reward":16,"boss":false,"miniboss":false,"airborne":false,"armored":true,"regen":false,"enrage":false,"ability":"guard-cycle","abilityLabel":"开合护甲","note":"冰甲闭合时大幅减伤，每隔片刻自行张甲；日轮镜阵照中时会立即破除冰甲，适合集中重弩火力。"},{"id":"snowbrush-fox","name":"雪帚狐","stage":"11","chapter":3,"chapterName":"霜脊高地","hp":122,"speed":1.42,"reward":12,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"screen","abilityLabel":"群体护盾","note":"扬起蓬松雪尾抖出雪雾，使附近同批伙伴下一次受到的直接攻击大幅减伤。先用快射打掉雪雾，再补重击。"},{"id":"frost-moose","name":"凛冬麋王","stage":"12","chapter":3,"chapterName":"霜脊高地","hp":4100,"speed":0.79,"reward":102,"boss":true,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"freeze-towers","abilityLabel":"冰封炮塔","note":"蓄起霜光后冰封附近炮塔，连点炮塔 4 次可敲碎冰层。横扫前会低头蓄力，扫中的拦截单位会立即倒下。突围即败。"},{"id":"frost-yeti","name":"霜吼雪怪","stage":"12","chapter":3,"chapterName":"霜脊高地","hp":1130,"speed":0.78,"reward":88,"boss":false,"miniboss":true,"airborne":false,"armored":false,"regen":false,"enrage":true,"ability":"rally","abilityLabel":"战吼加速","note":"霜脊高地的小领主。天生抗寒，捶胸仰天长啸时会鼓舞周围同路同伴加速推进；半血后陷入暴怒，移速与抗寒能力进一步提升。突围即败。"},{"id":"blizzard-elk","name":"霜冕寒鹿","stage":"12","chapter":3,"chapterName":"霜脊高地","hp":1320,"speed":0.88,"reward":92,"boss":false,"miniboss":true,"airborne":false,"armored":false,"regen":true,"enrage":false,"ability":"ward","abilityLabel":"抗寒结界","note":"霜脊高地的小领主。扬起冰晶鹿角为周围同路同伴赋予抗寒结界，脱战片刻便会持续回血，可用燧火塔或连续火力压制。突围即败。"},{"id":"frost-owl","name":"霜铃鸮","stage":"12","chapter":3,"chapterName":"霜脊高地","hp":169,"speed":1.36,"reward":13,"boss":false,"miniboss":false,"airborne":true,"armored":false,"regen":false,"enrage":false,"ability":"ward","abilityLabel":"抗寒结界","note":"展翅鸣铃，让附近的同批怪物短时抵抗减速，已受到的减速也会减轻。"},{"id":"frost-bear","name":"冰脊雪熊","stage":"12","chapter":3,"chapterName":"霜脊高地","hp":220,"speed":1.22,"reward":14,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"dash","abilityLabel":"蓄力冲锋","note":"天生抗寒，背脊覆有冰棱。蓄力低吼后会踏雪猛冲并挣脱拦截，蓄力期间移速放缓，适合趁机集火。"},{"id":"rime-golem","name":"寒岩雪傀","stage":"12","chapter":3,"chapterName":"霜脊高地","hp":365,"speed":0.82,"reward":19,"boss":false,"miniboss":false,"airborne":false,"armored":true,"regen":false,"enrage":false,"ability":"shell","abilityLabel":"首击护壳","note":"冰岩外壳能完全抵挡首次强力重击并碎裂，露出亮青晶芯；轻击可在护壳完好时持续磨血。"},{"id":"mire-treant","name":"沼枝树精","stage":"13","chapter":4,"chapterName":"瘴雾毒沼","hp":152,"speed":1.66,"reward":11,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"ward","abilityLabel":"抗寒结界","note":"踩着盘曲根足疾步涉过泥滩的沼泽树精，摇动垂苔枝冠时能为近处同伴驱散寒滞，趁枝雾未散开前优先集火。"},{"id":"mire-croc","name":"泥沼潜鳄","stage":"13","chapter":4,"chapterName":"瘴雾毒沼","hp":250,"speed":1.24,"reward":14,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"burrow","abilityLabel":"潜地减伤","note":"受阻后会伏低潜入泥水，减少所受伤害，还能从沉木拦栅下钻过。等它浮出泥面再集火。"},{"id":"vine-viper","name":"蔓骨毒蛇","stage":"13","chapter":4,"chapterName":"瘴雾毒沼","hp":195,"speed":1.48,"reward":12,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"quills","abilityLabel":"远程齐射","note":"会向近处地面卫兵喷射毒液，吐尽毒囊后的短暂间隙最适合集火。"},{"id":"mire-mycelid","name":"腐根菌巨兽","stage":"13","chapter":4,"chapterName":"瘴雾毒沼","hp":410,"speed":0.86,"reward":18,"boss":false,"miniboss":false,"airborne":false,"armored":true,"regen":true,"enrage":false,"ability":"","abilityLabel":"","note":"披着厚重菌壳缓步推进，歇息片刻便能自愈伤势，持续灼烧可压住恢复。"},{"id":"bloat-sporer","name":"浮囊瘴母","stage":"13","chapter":4,"chapterName":"瘴雾毒沼","hp":188,"speed":1.42,"reward":12,"boss":false,"miniboss":false,"airborne":true,"armored":false,"regen":false,"enrage":false,"ability":"screen","abilityLabel":"群体护盾","note":"悬在半空的孢囊母体，能为附近毒沼魔物覆上减伤菌雾；带灼烧被击落时会引爆周围。"},{"id":"mire-elder","name":"古沼树祖","stage":"14","chapter":4,"chapterName":"瘴雾毒沼","hp":2050,"speed":0.84,"reward":30,"boss":false,"miniboss":true,"airborne":false,"armored":true,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"盘根挂灯的沼泽古树小领主，会顿足摇枝从泥下唤出两只沼枝树精助战。趁它扎根吟唱时集火压制，莫让树精成群结阵。突围即败。"},{"id":"mudskipper","name":"藻褶弹涂鱼","stage":"14","chapter":4,"chapterName":"瘴雾毒沼","hp":115,"speed":1.55,"reward":8,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"在浅泥压腹展鳍，沿路线跃进 1.4 格。前摇和落地都可被地面小队拦截。"},{"id":"whisker-catfish","name":"鞭须泥鲶","stage":"14","chapter":4,"chapterName":"瘴雾毒沼","hp":365,"speed":1.02,"reward":16,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"扫须拖拽最多两名地面拦截单位。看到预警可撤开队伍，筏卫也能立桨抵住拖拽。"},{"id":"stone-clam","name":"瓮背石蚌","stage":"15","chapter":4,"chapterName":"瘴雾毒沼","hp":2150,"speed":0.82,"reward":30,"boss":false,"miniboss":true,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"闭壳时减伤，开壳会喷射壳屑。露珠期间受到的伤害提升 25%。突围即败。"},{"id":"shield-crayfish","name":"泥盾蝲蛄","stage":"15","chapter":4,"chapterName":"瘴雾毒沼","hp":290,"speed":1.08,"reward":13,"boss":false,"miniboss":false,"airborne":false,"armored":true,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"面向射击塔举起盾钳，正面直射减伤 30%。侧射或使用溅射武器。"},{"id":"lantern-moth","name":"灯囊沼蛾","stage":"16","chapter":4,"chapterName":"瘴雾毒沼","hp":148,"speed":1.5,"reward":10,"boss":false,"miniboss":false,"airborne":true,"armored":false,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"入场时若同批有藻褶弹涂鱼，会立即将其吊在身下；乘客在母蛾存活期间不会单独受击。缚网会释放乘客，否则直到母蛾被击落才落地。纯空中波次不带乘客。"},{"id":"mire-matriarch","name":"腐冠瘴母","stage":"17","chapter":4,"chapterName":"瘴雾毒沼","hp":5800,"speed":0.74,"reward":48,"boss":true,"miniboss":false,"airborne":false,"armored":true,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"背负腐菌伞冠的毒沼母体，会扎根孵出活体孢囊。孢囊存活时持续为她治疗，击破孢囊则炸伤近处魔物；断绝供养后再集火。突围即败。"},{"id":"reed-spider","name":"芦影织蛛","stage":"17","chapter":4,"chapterName":"瘴雾毒沼","hp":1900,"speed":1.04,"reward":29,"boss":false,"miniboss":true,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"在身后织出卵囊。及时打掉卵囊，避免两只幼蛛从后路涌出。突围即败。"},{"id":"spider-egg","name":"芦影卵囊","stage":"17","chapter":4,"chapterName":"瘴雾毒沼","hp":65,"speed":0,"reward":0,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"织蛛留下的可攻击卵囊。四秒后孵化，摧毁它可阻止幼蛛出现。"},{"id":"reed-spiderling","name":"芦影蛛幼体","stage":"17","chapter":4,"chapterName":"瘴雾毒沼","hp":56,"speed":1.92,"reward":0,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"由存活卵囊孵出。低血量、跑得快，击败它不会获得金币。"},{"id":"spore-pod","name":"活体孢囊","stage":"17","chapter":4,"chapterName":"瘴雾毒沼","hp":125,"speed":0.68,"reward":5,"boss":false,"miniboss":false,"airborne":false,"armored":false,"regen":false,"enrage":false,"ability":"bloomBurst","abilityLabel":"破囊爆毒","note":"腐冠瘴母孵出的活体菌囊，会为她供养。击破时喷出毒孢，伤害附近敌人；拖得越久，援手越多。"},{"id":"sluice-dragon","name":"沉堤泽蛟","stage":"18","chapter":4,"chapterName":"瘴雾毒沼","hp":8400,"speed":0.78,"reward":54,"boss":true,"miniboss":false,"airborne":false,"armored":true,"regen":false,"enrage":false,"ability":"","abilityLabel":"","note":"抬闸前沿道路预警，泥潮推退地面拦截单位。露闸时可集火，半血后的泥潮会分两路先后冲来。突围即败。"}],"weather":[{"id":"clear","label":"晴朗","severity":"calm","accent":"#e8d68a","desc":"林间天朗气清","effectSummary":"","synergySummary":""},{"id":"breeze","label":"林风","severity":"calm","accent":"#c9e494","desc":"微风拂过松梢","effectSummary":"","synergySummary":""},{"id":"gale","label":"林涛疾风","severity":"severe","accent":"#b5d976","desc":"狂风卷动密林，炮塔射速略降，怪物借风提速；弩箭与重弩可借风增程增伤","effectSummary":"射速 -8% · 怪速 +7%","synergySummary":"弩箭/重弩/缚网借风增程增伤"},{"id":"mist","label":"河雾","severity":"calm","accent":"#9fe6c9","desc":"薄雾轻笼水岸，远处苇丛若隐若现","effectSummary":"","synergySummary":""},{"id":"rain","label":"细雨","severity":"moderate","accent":"#8fd0ee","desc":"细雨斜洒河湾，水面泛起细密涟漪","effectSummary":"","synergySummary":""},{"id":"downpour","label":"大雨","severity":"severe","accent":"#72bdf2","desc":"骤雨倾泻，炮塔射速略降，怪物顺水加快；雷鸣塔触发湿润感电","effectSummary":"射速 -7% · 怪速 +6%","synergySummary":"雷鸣塔湿润感电 +1 跳"},{"id":"thunderstorm","label":"雷暴倾盆","severity":"severe","accent":"#8bd0ff","desc":"狂风暴雨席卷渡口，炮塔射速下降，怪物移速提升；雷鸣塔触发强效湿润感电","effectSummary":"射速 -11% · 怪速 +8%","synergySummary":"雷鸣塔湿润感电 +2 跳"},{"id":"dust","label":"沙尘","severity":"moderate","accent":"#e8be84","desc":"干风卷起矿道浮尘，岩壁间砂砾轻扬","effectSummary":"","synergySummary":""},{"id":"sandstorm","label":"风沙蔽日","severity":"severe","accent":"#f3b469","desc":"黄沙遮蔽视野，炮塔射程缩短，怪物借尘减伤；弩箭与重弩不受风沙遮蔽且借风增伤","effectSummary":"射程 -9% · 怪减伤 7%","synergySummary":"弩箭/重弩/缚网破沙增程增伤"},{"id":"emberStorm","label":"熔烬风暴","severity":"severe","accent":"#ff9b5e","desc":"热浪夹杂炉灰翻涌，炮塔射速下降，怪物躁动提速并略微减伤；燧火与火炮可借炉灰助燃","effectSummary":"射速 -10% · 怪速 +8% · 怪减伤 4%","synergySummary":"燧火强化灼烧 · 火炮附带余烬"},{"id":"snow","label":"小雪","severity":"calm","accent":"#c5ecff","desc":"雪粒清晰飘落，桥面与景物渐渐积雪","effectSummary":"","synergySummary":""},{"id":"snowSquall","label":"阵雪","severity":"moderate","accent":"#a5dcff","desc":"阵雪压桥，寒风渐紧，炮塔射速略微放缓","effectSummary":"","synergySummary":""},{"id":"blizzard","label":"暴风雪","severity":"severe","accent":"#8fd4ff","desc":"暴雪封锁雪线，炮塔射速明显下降，怪物借风雪减伤；燧火暖区可免邻塔被冰封并减半寒罚，冰系塔碎冰增伤","effectSummary":"射速 -30% · 怪减伤 6%","synergySummary":"燧火融雪暖区免冰封 · 冰系碎冰增伤"},{"id":"crystalHaze","label":"晶雾","severity":"moderate","accent":"#dbb4ef","desc":"淡紫晶尘在雾中浮动，微光折映栈桥","effectSummary":"","synergySummary":""},{"id":"miasma","label":"毒瘴","severity":"moderate","accent":"#b5e078","desc":"湿重孢子与沼气泡浮于浅滩","effectSummary":"","synergySummary":""},{"id":"toxicStorm","label":"剧毒瘴暴","severity":"severe","accent":"#bef567","desc":"酸风毒孢席卷沼泽，炮塔射速下降，怪物更耐打且加快；孢匣与盐釉塔借瘴暴催发强效扩散","effectSummary":"射速 -10% · 怪减伤 8% · 怪速 +6%","synergySummary":"孢匣多跳远播 · 盐釉扩圈破甲"}],"talents":[{"id":"supply","name":"行军补给","category":"经济","accent":"#f2cf78","summary":"按比例提高每局战斗的初始金币","costs":[1,2,2],"labels":["初始金币 +4%","初始金币 +8%","初始金币 +12%"],"totalStars":5},{"id":"swift-dispatch","name":"急行赏金","category":"经济","accent":"#f2a463","summary":"提高提前召唤波次的金币奖励","costs":[1,1,2],"labels":["提前发波奖励 +15%","提前发波奖励 +30%","提前发波奖励 +45%"],"totalStars":4},{"id":"bounty-hunter","name":"清剿赏金","category":"经济","accent":"#f5bc69","summary":"提高击败来袭敌人获得的金币赏金","costs":[1,2,2],"labels":["击敌赏金 +4%","击敌赏金 +8%","击敌赏金 +12%"],"totalStars":5},{"id":"tower-sight","name":"瞭望校准","category":"火力","accent":"#8fd9a8","summary":"拓展所有防御塔的警戒与攻击射程","costs":[1,2,2],"labels":["防御塔射程 +3%","防御塔射程 +6%","防御塔射程 +9%"],"totalStars":5},{"id":"fire-focus","name":"连射调校","category":"火力","accent":"#f28e72","summary":"提升所有防御塔的装填与射击频率","costs":[1,2,2],"labels":["防御塔攻速 +3%","防御塔攻速 +6%","防御塔攻速 +9%"],"totalStars":5},{"id":"device-craft","name":"巧工机括","category":"机关","accent":"#7ad6c4","summary":"缩短各类战场机关的冷却时间","costs":[1,1,2],"labels":["机关冷却 -6%","机关冷却 -12%","机关冷却 -18%"],"totalStars":4},{"id":"guard-spirit","name":"卫队鼓舞","category":"拦截","accent":"#a4df7e","summary":"加快倒下拦截单位的重整复活速度","costs":[1,1,2],"labels":["卫兵复活 -8%","卫兵复活 -15%","卫兵复活 -22%"],"totalStars":4},{"id":"core-bastion","name":"微光壁垒","category":"防线","accent":"#e89ca8","summary":"加固终点微光核心，提升每局核心耐久上限","costs":[1,1,2],"labels":["核心耐久 +1","核心耐久 +2","核心耐久 +4"],"totalStars":4},{"id":"salvage","name":"整备回收","category":"整备","accent":"#e8c47a","summary":"提高拆卖炮塔与哨舍时的金币返还比例","costs":[1,1,2],"labels":["拆塔返还 65%","拆塔返还 70%","拆塔返还 75%"],"totalStars":4},{"id":"weather-ward","name":"避风灯罩","category":"气候","accent":"#98d8f5","summary":"减轻恶劣天气对炮塔射速与射程的削弱","costs":[1,2,2],"labels":["恶劣天气削弱 -18%","恶劣天气削弱 -35%","恶劣天气削弱 -50%"],"totalStars":5}],"scenery":[{"kind":"ice-chime","name":"冰棱风铃","region":"霜脊高地","cd":50,"effect":"震落冰锥，惊眩并减速 3.6 格内最多 4 名怪物（减速 40%，非领主眩晕）"},{"kind":"snow-lantern","name":"雪灯","region":"霜脊高地","cd":55,"effect":"优先为 3.8 格内一座被冰封炮塔直接破冰；否则照亮敌人显露破绽（+18% 易伤 + 减速）"},{"kind":"floe","name":"浮冰","region":"霜脊高地","cd":50,"effect":"翻涌寒水，使 3.6 格内怪物大幅减速 45%（持续 2.6 秒）"},{"kind":"rail-lantern","name":"矿轨灯","region":"弃采矿道","cd":55,"effect":"强光眩目，使 3.8 格内怪物易伤 +20% 并减速 22%"},{"kind":"mine-cart","name":"废旧矿车","region":"弃采矿道","cd":55,"effect":"溅出余烬火星，点燃 3.4 格内路过怪物（14 DPS 灼烧 2.5 秒）"},{"kind":"ore-vein","name":"亮矿脉","region":"弃采矿道","cd":70,"effect":"震落矿石直接获得 +12 金币（单局最多触发 2 次）"},{"kind":"hand-pump","name":"手压水泵","region":"苔岸 / 矿道","cd":50,"effect":"喷出强水流，减速并将 3.5 格内普通怪物向后冲退 0.55 格"},{"kind":"cabin","name":"暖灯木屋","region":"林缘岗哨","cd":65,"effect":"为全图受伤拦截守卫回复 35% 生命；满血时送出 +10 金币补给（最多 2 次）"},{"kind":"campfire","name":"守林篝火","region":"林缘岗哨","cd":50,"effect":"火星灼烧 3.6 格内怪物（14 DPS），同时为 4.2 格内守卫回复 25% 生命"},{"kind":"birdhouse","name":"山雀鸟屋","region":"林缘岗哨","cd":50,"effect":"受惊山雀掠路，减速并短暂惊停 3.6 格内最多 4 名普通怪物"},{"kind":"ruins","name":"符纹石墩","region":"林缘 / 河湾","cd":55,"effect":"微光符纹显形，使 3.8 格内怪物承受 +18% 易伤（3.5 秒）"},{"kind":"reeds","name":"芦苇丛","region":"苔岸河湾","cd":48,"effect":"跳蛙溅水，拖慢 3.4 格内怪物移速 35%（2.2 秒）"},{"kind":"fish-trap","name":"浅滩鱼篓","region":"苔岸河湾","cd":50,"effect":"涌出水泡缠绕，使 3.5 格内怪物减速 40%（2.5 秒）"},{"kind":"skiff","name":"系泊小船","region":"苔岸河湾","cd":50,"effect":"船桨拍浪，打乱岸边 3.6 格内怪物步伐（减速 38%）"},{"kind":"drift-buoy","name":"河面水灯","region":"苔岸河湾","cd":55,"effect":"水灯随波散光，照出 3.8 格内怪物破绽（+18% 易伤）"},{"kind":"lily-bell","name":"睡莲风铃","region":"苔岸河湾","cd":50,"effect":"莲铃荡开涟漪，使 3.6 格内怪物减速 40%（2.5 秒）"},{"kind":"bog-idol","name":"苔沼石偶","region":"瘴雾毒沼","cd":55,"effect":"石偶幽光震慑，眩晕并减速 3.6 格内最多 4 名怪物"},{"kind":"glow-pod","name":"荧光孢囊","region":"瘴雾毒沼","cd":55,"effect":"爆散毒孢，给 3.6 格内怪物挂上可传染 1 跳的持续毒孢"},{"kind":"mire-keep","name":"守堡夜灯","region":"瘴雾毒沼","cd":60,"effect":"夜灯横扫栈道，令 4.2 格内大范围怪物获得 +22% 易伤（4 秒）"}],"arch":[{"key":"render","name":"像素渲染与动效层","path":"src/render/","files":51,"lines":22408,"color":"#8fd4ff","desc":"Canvas 程序化像素绘制、地形地貌、逐塔积雪、天气粒子、炮塔/怪物/领主帧动画与大地图渲染"},{"key":"engine","name":"核心塔防战斗引擎","path":"src/engine/","files":13,"lines":5448,"color":"#f2cc74","desc":"战斗主循环、波次编队、寻路隧道、拦截岗哨 AI、怪物技能状态机、战场机关、天气联动与景物微互动"},{"key":"ui","name":"交互界面与多端适配","path":"src/ui/","files":17,"lines":5606,"color":"#a8d98a","desc":"大地图、出战编队与炮塔图谱、营地天赋页、结算动效、怪物图鉴、镜头缩放拖拽与移动端窄屏布局"},{"key":"content","name":"关卡与数值内容库","path":"src/content/","files":24,"lines":4752,"color":"#ff9b5e","desc":"5 章 18 关地图与波次剧本、15 座远程塔（含 3 座奇匠特制塔）、58 种怪物档案、16 套天气预设、10 条星辉天赋、7 日离线签到与解锁预告"},{"key":"platform","name":"音频、存档与合规 SDK","path":"src/platform/","files":10,"lines":1991,"color":"#d8b4ff","desc":"Web Audio 合成音效、9 首 BGM 切歌、本地存档迁移、TapDB 埋点、TapReview 评价与隐私合规拦截"}],"testFiles":[{"file":"tests/analytics.test.ts","count":8,"desc":"TapDB 埋点隐私同意门禁、事件上报字段与零提前初始化验证"},{"file":"tests/artisan-towers.test.ts","count":4,"desc":"3 座奇匠特制天气塔（风标/鸣钟/云罐）全气候变身、节拍共鸣、气象罐与试玩解锁验证"},{"file":"tests/audio.test.ts","count":6,"desc":"BGM 切歌、Boss 专属主题切换、静音与防高频节流验证"},{"file":"tests/check-in-talents.test.ts","count":6,"desc":"10 条星辉天赋提前满级/盈余静默提示、新天赋实机效果与 7 日离线签到（含老玩家从零迁移）验证"},{"file":"tests/content.test.ts","count":11,"desc":"18 关地图/路径/地块合法性、炮塔与怪物数值表完整性校验"},{"file":"tests/debug-build.test.ts","count":2,"desc":"普通正式包与全解锁调试包构建标记及存档隔离验证"},{"file":"tests/defense.test.ts","count":18,"desc":"核心塔防引擎、炮塔索敌/伤害/破甲/连锁/灼烧/蓄光/毒孢结算"},{"file":"tests/enemy-abilities.test.ts","count":26,"desc":"跳跃/潜地/护盾/战吼/齐射/开甲/冰封炮塔等怪物技能状态机"},{"file":"tests/guard-post.test.ts","count":20,"desc":"4 座拦截岗哨索敌、合体/幼体成长、投枪对空、立桨抗推与复活"},{"file":"tests/mire-expansion.test.ts","count":24,"desc":"瘴雾毒沼 14–18 关机关（沉木/回流闸/信标）与双大领主实战机制"},{"file":"tests/new-stages.test.ts","count":29,"desc":"多生态关卡波次平衡、可通关性与 Boss 战流程验证"},{"file":"tests/onboarding.test.ts","count":3,"desc":"老玩家跳过引导、首次安装 4 页图文新手指南与第 1 关分步教学验证"},{"file":"tests/pause-build.test.ts","count":2,"desc":"暂停状态下建塔、升级、拆卖与布防点调整一致性验证"},{"file":"tests/progression.test.ts","count":2,"desc":"闯关解锁顺序、炮塔解锁池与星数统计校验"},{"file":"tests/review.test.ts","count":5,"desc":"TapReview 第 6 / 12 关评价引导触发条件与防重复弹出验证"},{"file":"tests/save.test.ts","count":5,"desc":"存档读写、异常字段兜底、奇匠试玩状态与旧版存档键名无损迁移验证"},{"file":"tests/synergy-scenery.test.ts","count":5,"desc":"6 套天气化学联动、燧火暖区免冰封与 19 种隐藏景物微互动验证"},{"file":"tests/talents-weather.test.ts","count":3,"desc":"星辉天赋数值叠加、免费重置与恶劣天气惩罚衰减验证"},{"file":"tests/unlock-preview.test.ts","count":2,"desc":"首通下一关新内容像素预告卡匹配与展示规则验证"},{"file":"tests/webview-compat.test.ts","count":11,"desc":"旧机型 Android System WebView（Chrome 74+）JS/CSS 兼容性守卫测试"}],"featureDomains":[{"id":"combat-engine","cat":"核心玩法","title":"① 核心塔防战斗引擎与战术循环","status":"已完成","badge":"11 模块 · 5.4K 行","summary":"支撑全部 18 关实时塔防运行、波次编队调度、多路径/桥梁/地下隧道寻路与复杂伤害状态机。","files":["src/engine/defense.ts","src/engine/route.ts","src/engine/formation.ts","src/engine/enemy-abilities.ts","src/engine/melee.ts"],"tests":["defense.test.ts","enemy-abilities.test.ts","pause-build.test.ts"],"items":["波次编队与「提前发波」金币奖励机制，鼓励高手卡节奏滚雪球","完整支持「暂停期间建塔 / 升级 / 拆卖 / 调整布防点」，手机端也能从容微操","1× / 2× 战斗倍速实时切换，平滑插值渲染不丢帧、不穿模","多路径汇聚、跨河桥梁、地下隧道隐身段（隧道内免受地面拦截与普攻）","全套状态效果系统：减速/抗寒、灼烧 DoT、盐釉破甲、连锁闪电衰减、蓄光聚焦增伤、毒孢传染/爆孢、捕网落地、显隐易伤、眩晕打断"]},{"id":"towers-guards","cat":"核心玩法","title":"② 19 座建筑、38 条专精与可翻阅炮塔图谱","status":"已扩展奇匠","badge":"15 远程塔 + 4 拦截岗哨","summary":"每座远程炮塔 1–3 阶成长 + 2 条 4 级专精；每座拦截岗哨 1–2 阶 + 2 条 3 级专精 + 4 阶精通；支持 5 槽出战编队、奇匠试玩与像素图谱浏览。","files":["src/content/towers.ts","src/engine/artisan-towers.ts","src/engine/guards.ts","src/ui/loadout.ts","src/ui/compendium.ts"],"tests":["artisan-towers.test.ts","guard-post.test.ts","content.test.ts","progression.test.ts"],"items":["12 座常规远程塔：弩箭、火炮、冰晶、燧火、重弩、缚网、蓄光棱镜、雷鸣、冰雹迫击、霜枪、盐釉投罐、孢匣","3 座奇匠特制天气塔：风标回旋塔（往返穿透全气候变身）、鸣钟共鸣塔（节拍鼓舞第4响震退破冰）、云罐捕天塔（采天象装罐路径气象地雷），支持 1 局免费试玩与激励解锁接口","4 座生态拦截岗哨：兔卫岗哨（堤盾/苇枪投矛对空）、狮鹫巢塔（空地双拦/合翼锐爪/幼体成年成长）、霜狼犬舍（寒霜群阵/巨狼合体）、苇篷哨舍（水獭立桨抵消击退位移）","5 槽自由「出战编队」+ 内嵌可翻阅「炮塔图谱」（按生态与「奇匠特制」筛选、未解锁剪影 + 解锁关卡提示、已解锁完整双分支与左右键翻页）"]},{"id":"campaign-enemies","cat":"关卡与内容","title":"③ 五大生态、18 关卡与 58 种怪物生态","status":"已完成","badge":"5 大领主 · 11 精英 · 42 常规","summary":"从林缘岗哨一路推进至瘴雾毒沼，每章拥有独立地貌、专属怪群、机制反制设计与突围即败的领主战。","files":["src/content/campaign.ts","src/content/levels/*","src/content/enemies.ts","src/content/regional-enemies.ts"],"tests":["new-stages.test.ts","mire-expansion.test.ts","content.test.ts"],"items":["5 大生态章：林缘岗哨（01–03）、苔岸河湾（04–06）、弃采矿道（07–09）、霜脊高地（10–12）、瘴雾毒沼（13–18）","5 位大领主 Boss（各配专属 Boss BGM）：裂谷领主、熔轨巨擘、凛冬麋王（冰封炮塔需连点 4 次破冰）、腐冠瘴母（孵活体孢囊回血）、沉堤泽蛟（半血双路泥潮推人）","11 位精英小领主 + 34 种带主动机制敌人（含吊运队友的灯囊沼蛾、吐刺的霜刺豪猪/蔓骨毒蛇、开甲起飞的磁壳甲虫、潜地钻栅的泥沼潜鳄等）","「怪物图鉴」自动追踪每种怪物首次登场关卡，并在开战/新怪入场时高亮提示"]},{"id":"weather-snow","cat":"核心特色","title":"④ 动态天气、化学联动与霜脊逐塔积雪","status":"v1.1.5 升级","badge":"16 天气 · 6 联动 · 全建筑积雪","summary":"天气不再只是装饰：7 种恶劣天气会实时削弱射速/射程或强化敌军，同时激活 6 套炮塔「借势反制」化学联动。","files":["src/content/weather.ts","src/engine/weather-synergy.ts","src/render/snow-layer.ts","src/render/weather.ts"],"tests":["synergy-scenery.test.ts","talents-weather.test.ts"],"items":["16 套天气视觉预设（晴朗/林风/林涛疾风/河雾/细雨/大雨/雷暴倾盆/沙尘/风沙蔽日/熔烬风暴/小雪/阵雪/暴风雪/晶雾/毒瘴/剧毒瘴暴）","6 套天气化学联动：雷雨×雷鸣塔（湿润感电 +1/+2 跳）、暴雪×燧火塔（2.6 格融雪暖区免冰封且寒罚减半）、暴雪×冰系三塔（碎冰 +22% 增伤）、疾风/风沙×弩箭/重弩/缚网（无视减程且 +0.35 格增伤）、熔烬×燧火/火炮（助燃/余烬）、瘴暴×孢匣/盐釉（多跳扩圈破甲）","霜脊高地逐层动态积雪：12 座远程塔 + 3 座地面岗哨 + 道路 + 松树随积雪进度逐层堆雪，燧火暖区内实时融雪发光","战斗 HUD 紧凑天气预警栏与炮塔头顶借势徽章，信息清晰不遮挡战场"]},{"id":"devices-scenery","cat":"核心特色","title":"⑤ 7 类主动战场机关与 19 种隐藏景物微互动","status":"v1.1.5 升级","badge":"7 机关 · 19 彩蛋","summary":"让地图真正「活起来」：既有决定胜负的主动机关操作，也有零教程提示、点击即触发惊喜的微缩生态景物。","files":["src/engine/devices.ts","src/engine/mire-rules.ts","src/engine/scenery-effects.ts","src/ui/devices.ts"],"tests":["mire-expansion.test.ts","synergy-scenery.test.ts"],"items":["7 类战场主动机关：林缘滚木（直线碾压）、河湾水闸（群体强减速）、矿道运矿车（含兔卫换轨与撞断领主冲锋）、霜脊双阳镜（破镜甲冰盾显隐）、毒沼沉木拦栅 / 回流闸 / 沼泽信标","19 种可点击隐藏景物彩蛋（冰棱、雪灯直接破冰、亮矿脉掉金币、暖灯木屋回血/送金、手压水泵击退、荧光孢囊挂毒等），刻意隐藏冷却条与教程以保留探索惊喜","世界大地图点击地标彩蛋收集与明信片风貌联动"]},{"id":"talents-meta","cat":"成长与留存","title":"⑥ 营地微光加护（星辉天赋）与 7 日离线签到","status":"已完成","badge":"10 路线 · 30 阶 · 7 日签到","summary":"以关卡星辉与本地 7 日离线签到驱动局外策略加点，中后期可提前满级且满级后静默不打扰。","files":["src/content/talents.ts","src/content/check-in.ts","src/ui/talents.ts","src/ui/check-in.ts","src/render/talent-art.ts"],"tests":["talents-weather.test.ts","check-in-talents.test.ts","save.test.ts"],"items":["10 条差异化星辉路线（共 30 阶）：在原有 6 条基础上新增清剿赏金（+12%）、瞭望校准（+9% 射程）、连射调校（+9% 攻速）、微光壁垒（+4 核心耐久）","全部满级仅需 45★（18 关满星 54★ + 7 日签到 18★ = 72★），中后期提前满级且满级后自动隐藏加点提示","本地离线 7 日累计签到（断签不清零、防系统时间回拨）：第 2/4 天永久解锁 2 座奇匠塔（风标回旋塔 / 鸣钟共鸣塔）并直通炮塔编队，第 1/3/5/6/7 天赠 ★2/3/3/4/6（共 18★），云罐捕天塔预留激励视频解锁与免费试玩，老玩家自动从第 0 天起步"]},{"id":"art-audio","cat":"视听表现","title":"⑦ 程序化像素美术、动效与沉浸音画系统","status":"已完成","badge":"50 渲染模块 · 9 BGM · 双画质","summary":"整套像素美术、光影、天气与动物精灵几乎全部通过 Canvas 像素引擎精细绘制，兼顾体积小巧与高表现力。","files":["src/render/battlefield.ts","src/render/world.ts","src/render/quality.ts","src/platform/audio.ts"],"tests":["audio.test.ts"],"items":["50 个渲染模块（22,408 行），覆盖 5 大生态地貌、水波涟漪、光影、炮塔 1–4 阶外观演变、全部 58 怪与拦截单位动作帧","支持「高 / 低」双画质档位自由切换（低画质关闭次级阴影与多余粒子，老旧安卓机也能流畅运行）","9 首原创曲目：4 首区域背景 BGM（trail / woods / wetland / frost）+ 5 首大领主专属 Boss BGM，Boss 登场自动无缝切歌","5 套生态环境音（林风/水岸/矿道/霜雪/毒沼）+ Web Audio 实时合成 UI、攻击、机关与 Boss 技能音效，支持音乐/音效独立滑块与环境音开关"]},{"id":"ux-compliance","cat":"体验与工程","title":"⑧ 新手引导、移动端适配、合规与自动化测试","status":"已通过验证","badge":"192 单测 · 合规 V3.0","summary":"按 TapTap 商业单机发布标准打磨的新手留存体验、移动横屏触控、隐私合规与工程质量体系。","files":["src/ui/battle.ts","src/ui/battle-viewport.ts","src/ui/analytics-consent.ts","src/platform/review.ts","src/platform/save.ts"],"tests":["analytics.test.ts","review.test.ts","save.test.ts","unlock-preview.test.ts","debug-build.test.ts"],"items":["前期留存组合拳：第 1 关教学 + 第 2 关滚木 / 第 3 关兔卫布防首次轻提示 + 胜利星数动效 + 下一关像素新内容预告卡","横屏手机端专项适配：紧凑侧边面板防换行、双指缩放与镜头平移、刘海安全区适配、触控防误点","TapTap 完整合规链：首次启动隐私政策 V3.0 弹窗（同意前零初始化 SDK、支持随时在设置内重读）、TapDB CN 埋点、第 6 / 12 关 TapReview 评价引导","完善工程链路：本地存档兼容旧版自动迁移、普通包与全解锁调试包构建隔离、Capacitor Android 签名校验与 16 组 192 项 Node 原生单测全绿保护"]}],"state":{"todos":[{"id":"t-apk-submit","title":"上传 v1.2.0 提审包（glimmer-defense-1.2.0-debug.apk）至 TapTap 开发者后台","note":"版本号 1.2.0 (code 39)，含 3 座全气候联动奇匠炮塔（风标回旋塔 / 鸣钟共鸣塔 / 云罐捕天塔）、本地离线 7 日签到（第 2/4 天永久解锁奇匠塔 + 18★ 星辉）、10 路星辉加护（45★ 提前满级、老档无损返还）、5 大 Boss 关路线加长重制及新旧版本无缝升级兼容修复。","cat":"发版提审","prio":"P0","done":false},{"id":"t-tap-new-version-ops","title":"配置 TapTap「新版本运营」（v1.2.0 过审即刻生效 7 天四资源位）","note":"路径：开发者后台 → 数据 & 表现 → 新版本运营。v1.2.0 过审后立即配置，吃满首页/详情页/搜索页/我的游戏 4 个免费官方入口。","cat":"TapTap运营","prio":"P0","done":false},{"id":"t-tap-official-push","title":"发送 TapTap「官方消息推送」召回 57 位关注玩家","note":"路径：开发者后台 → 互动运营 → 官方消息推送。本周 1/1 免费额度（历史已发 0 条）；待 v1.2.0 过审后推送大版本亮点（奇匠三塔 / 7 日签到免费领塔 / 10 路加护 / 零广零氪）触达关注者。","cat":"TapTap运营","prio":"P0","done":false},{"id":"t-rep-plan","title":"确认 TapTap 500 元推荐计划时段并提交投放","note":"已在 REP 后台填好草稿（总预算 500 / 每日 500 / 7 元单机基准出价）。建议勾选晚间黄金时段并在 v1.2.0 过审后开跑。","cat":"TapTap运营","prio":"P0","done":false},{"id":"t-guide-post","title":"在 TapTap 论坛以官方身份发布《三星通关指南》并置顶加精","note":"正文位于 outputs/store/official-guide-v1.1.5.md，封面用 guide-cover-1920x1080.png，正文按序插 6 张实机图（可顺带补充 v1.2.0 奇匠三塔与 7 日签到说明）。","cat":"TapTap运营","prio":"P0","done":false},{"id":"t-tap-announcement","title":"配置 TapTap「活动或公告」详情页置顶公告条","note":"路径：开发者后台 → 互动运营 → 活动或公告（当前 0/2 条）。v1.2.0 上线后发布版本亮点（奇匠三塔 / 7 日签到 / 10 路加护）与纯单机无广无氪说明，拉升详情页转化率（当前 0.2%）。","cat":"TapTap运营","prio":"P1","done":false},{"id":"t-tap-guide-tab","title":"补齐 10 篇系列攻略解锁 TapTap 详情页「游戏攻略」Tab","note":"路径：开发者后台 → 互动运营 → 游戏攻略（当前 0/10 篇）。拆分 official-guide-v1.1.5.md 为生态机制、天气化学联动、霜脊融雪、5 大领主打法与 19 建筑专精等 10 篇有效攻略。","cat":"TapTap运营","prio":"P1","done":false},{"id":"t-tap-survey","title":"配置 TapTap「调查问卷」（3 题轻量反馈）定位流失与下版方向","note":"路径：开发者后台 → 互动运营 → 调查问卷（当前 0 份）。聚焦卡关节点、最期待的新模式（无尽/词条/新章）与手机端操作手感。","cat":"TapTap运营","prio":"P1","done":false},{"id":"t-tap-miniapp-sync","title":"核查并同步 TapTap「免安装试玩」（tapmcnm2srtgxihcmk）至 v1.2.0","note":"后台数据显示免安装加载完成率高达 88.89%，显著优于 APK 直接下载转化；确保免安装试玩包保持最新 v1.2.0 版本以承接首页推荐流。","cat":"发版提审","prio":"P1","done":false},{"id":"t-git-push","title":"提交并推送本轮 v1.2.0 源码、工作台与测试到 GitHub（CatCatchFish/Mosslight）","note":"已排除 *.apk、本地 *.mp4 与 outputs/store/icon-concepts/，推送源码并发布 v1.2.0 GitHub Release。","cat":"发版提审","prio":"P1","done":true},{"id":"t-tapdb-review","title":"v1.2.0 上线 3 天后复盘 TapDB 前 6 关通关率、签到留存与评论区反馈","note":"定位卡关热点和评分反馈，作为 v1.2.1 体验优化或 v1.3.0 大版本优先级依据。","cat":"TapTap运营","prio":"P1","done":false},{"id":"t-editor-pitch","title":"向 TapTap 运营提报「编辑推荐 / 宝藏独立单机专题 / 新游安利局」","note":"重点突出：纯单机无广无氪 + 19 建筑 38 专精（含奇匠三塔）+ 天气化学联动 + 逐塔积雪融雪 + 可互动地形机关。","cat":"TapTap运营","prio":"P1","done":false},{"id":"t-sdk-login-cloudsave","title":"接入可选 TapTap 登录与「云存档」（保持离线免登录纯单机体验）","note":"路径：游戏服务 → TapTap 登录（已开启）/ 云存档（待开启）。严格在隐私同意后按需触发，于设置页提供可选云同步防丢档，并作为成就与排行榜的安卓前置条件（规划于 v1.2.1）。","cat":"代码迭代","prio":"P1","done":false},{"id":"t-sdk-achievements","title":"开启并接入 TapTap「成就」系统与白金徽章（吃成就党定向曝光）","note":"路径：游戏服务 → 成就（待开启）。围绕 5 大领主首杀、18 关 54★ 满星、19 种隐藏景物彩蛋、暴风雪暖区破局、19 建筑全解锁与 7 日签到设计 15–20 项成就（规划于 v1.2.1）。","cat":"代码迭代","prio":"P1","done":false},{"id":"t-sdk-moment","title":"接入 TapTap「内嵌动态」（tap-moment）打通游戏内论坛与攻略","note":"路径：游戏服务 → 内嵌动态（控制台已开启，APK 暂未引入 tap-moment 依赖）。在主菜单/营地提供直达入口，提升社区发帖活跃与留存权重（规划于 v1.2.1）。","cat":"代码迭代","prio":"P2","done":false},{"id":"t-artisan-ad-trial","title":"后续接入激励视频广告后开启「奇匠炮塔」看广告试玩与「云罐捕天塔」广告永久解锁 UI 入口","note":"底层桥接已预留完毕（src/platform/rewarded-unlock.ts 的 requestRewardedTrial / requestRewardedUnlock 双 placement 与 save.armArtisanTrial 可重复试玩接口）。当前 v1.2.0 纯单机版本仅在界面展示「免费试玩 1 局」与签到第 2/4 天解锁，待接入广告 SDK（并评估合规认证）后注入 window.__mosslightRewardedBridge 即可自动点亮看广告试玩与永久解锁按钮。","cat":"代码迭代","prio":"P2","done":false},{"id":"t-sdk-leaderboard","title":"开启并接入 TapTap「排行榜」（随 v1.3.0 无尽模式 / 挑战词条上线）","note":"路径：游戏服务 → 排行榜（待开启）。与无尽模式波次/积分或词条挑战榜绑定，承接 18 关通关后的长尾重玩留存。","cat":"代码迭代","prio":"P2","done":false},{"id":"t-v130-plan","title":"规划 v1.3.0 大版本方向（无尽模式 / 挑战词条 / 新生态章节）","note":"结合 v1.2.0 论坛投票与评论区呼声确定下一个主打卖点。","cat":"代码迭代","prio":"P2","done":false},{"id":"t-v120-done-pack","title":"完成 v1.2.0 奇匠三塔、7 日离线签到、10 路星辉加护、5 Boss 关重制、升级兼容审计与 186 项单测","note":"版本号 1.2.0 (code 39)，已验证老存档无损迁移、星辉返还、Chrome 74+ WebView 兼容与固定 keystore 签名（MD5 fbfb01bc39311e4668366a941762372d）。","cat":"代码迭代","prio":"P0","done":true},{"id":"t-artisan-towers","title":"开发 3 座奇匠拓展解锁炮塔（风标回旋塔 / 鸣钟共鸣塔 / 云罐捕天塔）","note":"已完成核心战斗引擎（src/engine/artisan-towers.ts）、升级版像素美术与 6 态气象特效（src/render/artisan-tower-art.ts）、霜脊积雪层、炮塔图谱「奇匠特制」独立分组、免费试玩 1 局 + 预留激励视频永久解锁接口（src/platform/rewarded-unlock.ts）、Web Audio 合成音效及自动化单测全绿。","cat":"代码迭代","prio":"P1","done":true},{"id":"t-devlog-post","title":"发布首篇《开发者日志》：逐塔积雪、听劝改版与炮塔图谱","note":"已以官方身份发布至 TapTap 论坛（https://www.taptap.cn/moment/875459370991747843），正文留档于 outputs/store/devlog-v1.1.5.md。","cat":"TapTap运营","prio":"P1","done":true},{"id":"t-site-sync","title":"同步 v1.2.0 主视觉、实机截图、文案与 APK 直装链接到官网仓库（CatCatchFish/moss-index）","note":"已同步 docs/index.html、docs/privacy-policy.html、docs/site/app.js 及 v1.2.0 主视觉/奇匠图鉴/签到/10 路加护截图与 v1.2.0 APK Release 直装链接至 CatCatchFish/moss-index。","cat":"发版提审","prio":"P1","done":true},{"id":"t-v115-done-pack","title":"完成 v1.1.5 功能开发、168 项单测、内嵌隐私合规、真机评价实测与提审 APK 签名校验","note":"含炮塔编队图谱、结算页强化、2/3 关轻提示、雪层天气联动、手机端适配、14/17/18 关重排及首启弹窗直展隐私政策与 OAID 披露。","cat":"代码迭代","prio":"P0","done":true}],"milestones":[{"version":"v1.3.0（无尽模式 / 挑战词条与榜单大版本）","meta":"远期规划","state":"next","items":["结合论坛投票与玩家反馈推进无尽模式 / 挑战词条 / 新生态章节方向","开启并接入 TapTap「排行榜」，绑定无尽模式或词条挑战延长 18 关通关后的长尾留存","扩展高难词条与全气候天气组合挑战玩法"]},{"version":"v1.2.1（TapSDK 增长、云存档与广告试玩评估）","meta":"规划中","state":"next","items":["接入可选 TapTap 登录 +「云存档」（保留离线免登录纯单机体验）","开启并接入 TapTap「成就」系统与白金徽章，获取成就党定向曝光","接入「内嵌动态」（tap-moment）并结合 v1.2.0 TapDB 漏斗调优留存；视合规评估情况决定是否开启激励视频广告试玩/解锁「云罐捕天塔」"]},{"version":"v1.2.0（奇匠三塔、7 日签到与 10 路加护 · 已打包）","meta":"code 39 · 11-29","state":"current","items":["新增 3 座全气候联动「奇匠特制」拓展炮塔（风标回旋塔 / 鸣钟共鸣塔 / 云罐捕天塔），全建筑扩至 19 座 / 38 条专精，支持免费试玩 1 局与 6 态天气特效","新增本地离线「7 日营地签到」（断签不清零、老玩家从第 0 天起步）：第 2/4 天永久解锁风标/鸣钟并直通炮塔编队，第 1/3/5/6/7 天共赠 18★；云罐捕天塔预留激励视频入口","「营地微光加护」扩至 10 条路线 / 30 阶（新增清剿赏金 / 瞭望校准 / 连射调校 / 微光壁垒），满级星耗降至 45★（老档保留已点等级并自动返还多出星辉，满级静默不打扰）","5 大领主关卡（第 06 / 09 / 12 / 17 / 18 关）Boss 路线加长至 55–72 秒并重调血量，完整呈现 Boss BGM 与攻防高潮","完成新旧版本升级兼容审计并修复 6 项边界问题（重开同步新加护、嵌套弹窗返回栈、退关不误扣试玩、岗哨回收率统一、鸣钟射程校准等），186 项自动化单测全绿"]},{"version":"v1.1.7（老机型兼容与新手引导升级）","meta":"code 38 · 11-28","state":"done","items":["全量兼容老版本 Android System WebView（Chrome 74+），彻底修复战场空白、半屏与底栏缺失问题","全新 4 页实机图文首次安装新手引导，并新增一次性全屏聚光灯第 1 关入关引导","重构第 1 关顶部教学提示为轻量化定时浮层（无倒计时条、随操作复现、首通后自动静默）","精简设置面板：移除无效的「画面细节」与「新手指南」入口，默认开启游戏音效","修复首次启动隐私政策授权弹窗无法滑动的问题，18 组 176 项自动化测试全绿"]},{"version":"v1.1.6（老机型兼容热修 · 历史包）","meta":"code 37 · 11-28","state":"done","items":["Vite 构建与 CSS 降级目标设为 chrome74，补齐老机型 JS/CSS/音频/图片解码回退","修复首次启动隐私政策弹窗滚动问题并新增 WebView 兼容回归测试"]},{"version":"v1.1.5（已上线）","meta":"code 36 · 11-27","state":"done","items":["「炮塔编队」内嵌可翻阅「炮塔图谱」（未解锁剪影 + 已解锁双分支）","胜利结算页升级：星数动效 + 下一关像素预告卡 + 营地加护直达","第 2 关滚木 / 第 3 关兔卫布防首次轻提示","霜脊 12 塔 + 3 岗哨逐层积雪、燧火融雪暖区与天气化学联动","手机端右侧面板瘦身防换行，重做第 14 / 17 / 18 关建塔位"]},{"version":"v1.1.4（已上线）","meta":"code 35 · 11-26","state":"done","items":["更新应用与官网新图标（Concept 3）与 2 分 18 秒实机演示片","新增 5 首大领主专属 Boss BGM，修复暂停建塔图层与音频自动播放"]},{"version":"v1.1.3（合规与统计）","meta":"11-25","state":"done","items":["接入 TapDB + TapReview（第 6 / 12 关评价引导）与隐私合规 V3.0 弹窗","补齐在线隐私政策页链接及 OAID / GAID 合规披露"]},{"version":"v1.1.0（大内容扩展）","meta":"11-24","state":"done","items":["新增「营地微光加护」6 条星辉天赋（随时免费重置）","补全瘴雾毒沼 14–18 关、恶劣天气实战数值惩罚与闯关制大地图"]}],"artifacts":[{"path":"outputs/glimmer-defense-1.2.0-debug.apk","desc":"v1.2.0 (code 39) 奇匠三塔 + 7 日签到 + 10 路加护 + 5 Boss 关重制正式提审包 · MD5 fbfb01bc39311e4668366a941762372d","status":"待上传提审","tag":"p0"},{"path":"outputs/store/v1.2.0-header-1920x1080.png","desc":"v1.2.0「奇匠天工」TapTap 新版本头图（1920×1080 · 16:9，风标/鸣钟/云罐三塔主视觉）","status":"已就绪","tag":"p0"},{"path":"outputs/store/v1.2.0-brand-1920x768.png","desc":"v1.2.0「奇匠天工」TapTap 搜索品牌专区图（1920×768 · 2.5:1，左侧暗林留白防遮挡）","status":"已就绪","tag":"p0"},{"path":"docs/previews/all-towers-atlas.png","desc":"全 19 座建筑（15 远程塔 + 4 拦截岗哨）与 38 条专精像素素材总览图 + 57 张透明底单图（docs/previews/towers/*.png）","status":"已上传工作台","tag":"cat"},{"path":"docs/previews/artisan-towers-showcase.png","desc":"3 座奇匠特制天气联动炮塔（风标/鸣钟/云罐）基础 + 6 专精 + 4 恶劣天气变身高清图鉴","status":"已上传工作台","tag":"cat"},{"path":"design/weather-artisan-towers.md","desc":"3 座奇匠拓展解锁炮塔完整设计稿（风标回旋塔 / 鸣钟共鸣塔 / 云罐捕天塔 · 已落地实现）","status":"已落地实现","tag":"cat"},{"path":"outputs/glimmer-defense-1.1.7-debug.apk","desc":"v1.1.7 (code 38) 历史版本包 · 老机型兼容 + 新手引导升级 · MD5 fbfb01bc39311e4668366a941762372d","status":"已归档","tag":"cat"},{"path":"outputs/glimmer-defense-1.1.6-debug.apk","desc":"v1.1.6 (code 37) 历史版本包 · MD5 fbfb01bc39311e4668366a941762372d","status":"已归档","tag":"cat"},{"path":"outputs/glimmer-defense-1.1.5-debug.apk","desc":"v1.1.5 (code 36) 历史版本包 · 38 MB · MD5 fbfb01bc39311e4668366a941762372d","status":"已归档","tag":"cat"},{"path":"outputs/store/update-notes-v1.1.5.md","desc":"v1.1.5 提审更新日志（历史留档，可参考撰写 v1.2.0 更新日志）","status":"已归档","tag":"cat"},{"path":"outputs/store/taptap-copy.md","desc":"TapTap 商店文案、卖点简介与素材清单（可补充 v1.2.0 19 建筑 38 专精与 7 日签到亮点）","status":"待更新至 v1.2.0","tag":"p1"},{"path":"outputs/store/cover-1920x1080.png","desc":"新版高清宣传图（1920×1080，仅含标题、无图标、贴合像素风）+ 6 张 store-01..06 实机图","status":"已同步官网","tag":"cat"},{"path":"outputs/store/official-guide-v1.1.5.md","desc":"官方三星通关图文攻略（含封面 + 6 张实机图）","status":"待发论坛","tag":"p1"},{"path":"outputs/glimmer-defense-1.1.4-debug-unlocked.apk","desc":"旧版 v1.1.4 全解锁调试包（已过期）","status":"已过期","tag":"p2"},{"path":"outputs/glimmer-defense-gameplay-v1.1.4.mp4","desc":"2 分 18 秒实机演示视频 · 20 MB","status":"已同步官网","tag":"cat"},{"path":"outputs/glimmer-defense-fast-trailer-v1.1.5.mp4","desc":"32 秒 1920×1080 高能快剪宣传片（Boss 战曲 + 实机音效 + 落版二维码）","status":"已就绪","tag":"cat"},{"path":"outputs/store/devlog-v1.1.5.md","desc":"首篇官方《开发者日志》（已发布：taptap.cn/moment/875459370991747843，含 4 张实机配图）","status":"已发布","tag":"cat"},{"path":"outputs/store/xhs-post-v1.1.5.md","desc":"小红书发帖方案（3 套爆款标题 + 视频正文 + 置顶引流话术 + 新版 3:4 封面 xhs-cover-1242x1656.png）","status":"待发小红书","tag":"p1"}],"defaultNote":"# 《微光防线》开发与运营备忘\n\n## v1.2.0 发版提醒\n- APK：outputs/glimmer-defense-1.2.0-debug.apk（versionCode 39，MD5 fbfb01bc39311e4668366a941762372d）\n- 核心亮点：3 座奇匠拓展炮塔（风标 / 鸣钟 / 云罐）+ 本地离线 7 日签到（2/4 天领塔 + 18★）+ 10 路星辉加护（45★ 满级、老档无损返还）+ 5 大 Boss 关路线加长重制。\n- 等 v1.2.0 过审后启动 TapTap 新版本运营、官方消息推送与 500 元推荐计划。\n\n## 玩家反馈收集\n- （在这里随手记下评论区建议与 Bug）\n"}};
+
+    const STORAGE_TODOS = "glimmer-workbench.todos.v1";
+    const STORAGE_NOTES = "glimmer-workbench.notes.v1";
+    const STORAGE_TAB = "glimmer-workbench.tab.v2";
+
+    const DEFAULT_TODOS = DATA.state.todos;
+    const DEFAULT_NOTE = DATA.state.defaultNote;
+
+    const COMMANDS = [
+      { label: "一键同步人机双端工作台（刷新 workbench.html 与 docs/project-status.md）", cmd: "npm run workbench" },
+      { label: "从源码实时导出全部 19 座炮塔与 38 条专精像素素材 PNG（docs/previews/towers/）", cmd: "npm run export:towers" },
+      { label: "本地开发预览（正常存档模式）", cmd: "npm run dev" },
+      { label: "本地开发者调试（全关卡全炮塔解锁，独立调试存档）", cmd: "npm run dev:unlocked" },
+      { label: "类型检查 + 生产构建 + 全部自动化测试", cmd: "npm run build && npm test" },
+      { label: "查看当前 Git 变更（提交前核对）", cmd: "git status --short" },
+      { label: "构建全解锁开发者测试 APK（如需更新调试包）", cmd: "JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-21.jdk/Contents/Home ANDROID_HOME=$PWD/work/android-sdk ANDROID_USER_HOME=$PWD/work/android-user GRADLE_USER_HOME=$PWD/work/gradle npm run apk:debug-unlocked" },
+    ];
+
+    const TOWER_SHEETS = [
+      { title: "全 19 座建筑与 38 条专精像素总览", file: "./docs/previews/all-towers-atlas.png", tag: "15 远程塔 + 4 拦截岗哨 · 源码导出" },
+      { title: "奇匠特制 · 3 座天气联动炮塔全形态图鉴", file: "./docs/previews/artisan-towers-showcase.png", tag: "基础 + 6 专精 + 4 恶劣天气变身" },
+      { title: "瘴雾毒沼扩张炮塔设计图谱（历史参考）", file: "./docs/previews/mire-expansion-towers.png", tag: "盐釉 / 孢匣 / 苇篷" },
+      { title: "早期基础炮塔美术对比表（历史参考）", file: "./docs/previews/tower-art-v050.png", tag: "v0.5.0 像素美术演进" },
+    ];
+
+    const ASSETS = [
+      { title: "官方攻略封面（带排版）", file: "./outputs/store/guide-cover-1920x1080.png", tag: "1920×1080 · 1.8M" },
+      { title: "官方攻略封面（纯净底图）", file: "./outputs/store/guide-cover-clean-1920x1080.png", tag: "1920×1080 · 2.0M" },
+      { title: "炮塔编队 → 炮塔图谱（v1.1.5）", file: "./outputs/store/guide-01-tower-atlas.png", tag: "1920×1080 · 攻略图 2" },
+      { title: "霜脊暴风雪 · 燧火融雪暖区", file: "./outputs/store/guide-02-blizzard-warmzone.png", tag: "1920×1080 · 攻略图 4" },
+      { title: "商店图 01 · 五大生态大地图", file: "./outputs/store/screenshot-01-world-map.png", tag: "1920×1080 · 商店图 1" },
+      { title: "商店图 02 · 霜脊暴雪实战", file: "./outputs/store/screenshot-02-frost-blizzard.png", tag: "1920×1080 · 商店图 2" },
+      { title: "商店图 03 · 瘴雾毒沼实战", file: "./outputs/store/screenshot-03-mire-battle.png", tag: "1920×1080 · 商店图 3" },
+      { title: "商店图 04 · 弃采矿道实战", file: "./outputs/store/screenshot-04-mine-battle.png", tag: "1920×1080 · 商店图 4" },
+      { title: "商店图 05 · 炮塔出战编队", file: "./outputs/store/screenshot-05-loadout.png", tag: "1920×1080 · 商店图 5" },
+      { title: "商店图 06 · 营地微光加护", file: "./outputs/store/screenshot-06-talents.png", tag: "1920×1080 · 商店图 6" },
+    ];
+
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    let toastTimer;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    // ---- Tabs & KPI Jumps ----
+    const tabBtns = document.querySelectorAll(".nav-tab");
+    const panels = {
+      features: document.getElementById("panel-features"),
+      catalog: document.getElementById("panel-catalog"),
+      overview: document.getElementById("panel-overview"),
+      architecture: document.getElementById("panel-architecture"),
+      assets: document.getElementById("panel-assets"),
+      ops: document.getElementById("panel-ops"),
+    };
+    function switchTab(target) {
+      if (!panels[target]) target = "features";
+      tabBtns.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === target)));
+      Object.entries(panels).forEach(([k, el]) => { el.hidden = k !== target; });
+      try { localStorage.setItem(STORAGE_TAB, target); } catch {}
+    }
+    tabBtns.forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+    document.querySelectorAll("[data-jump]").forEach((el) => el.addEventListener("click", () => switchTab(el.dataset.jump)));
+    try { const savedTab = localStorage.getItem(STORAGE_TAB); if (savedTab && panels[savedTab]) switchTab(savedTab); } catch {}
+
+    // ---- TAB 1: Domains ----
+    let domainCat = "all", domainQuery = "";
+    const collapsedSet = new Set();
+    function renderDomains() {
+      const grid = document.getElementById("domain-grid");
+      const q = domainQuery.trim().toLowerCase();
+      const matched = DATA.featureDomains.filter((d) => {
+        if (domainCat !== "all" && d.cat !== domainCat) return false;
+        if (!q) return true;
+        return [d.title, d.cat, d.summary, d.badge, ...d.items, ...d.files, ...d.tests].join(" ").toLowerCase().includes(q);
+      });
+      grid.innerHTML = matched.length ? matched.map((d) => `
+        <article class="domain-card${collapsedSet.has(d.id) ? " collapsed" : ""}">
+          <div class="domain-head" data-toggle="${esc(d.id)}" title="点击展开或收起">
+            <div class="domain-title">
+              <h3>${esc(d.title)}</h3>
+              <p class="domain-summary">${esc(d.summary)}</p>
+            </div>
+            <div class="domain-badges">
+              <span class="tag cat">${esc(d.status)}</span>
+              <span class="tag p2 mono">${esc(d.badge)}</span>
+            </div>
+          </div>
+          <div class="domain-body">
+            <ul class="domain-list">${d.items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul>
+            <div class="domain-meta">
+              ${d.files.map((f) => `<span class="file-pill">${esc(f)}</span>`).join("")}
+              ${d.tests.map((t) => `<span class="file-pill test">✔ ${esc(t)}</span>`).join("")}
+            </div>
+          </div>
+        </article>`).join("") : '<p style="padding:20px;color:var(--muted);grid-column:1/-1;text-align:center;">未匹配到对应功能，试试换个关键词。</p>';
+    }
+    document.getElementById("domain-grid").addEventListener("click", (e) => {
+      const head = e.target.closest("[data-toggle]");
+      if (!head) return;
+      const id = head.dataset.toggle;
+      collapsedSet.has(id) ? collapsedSet.delete(id) : collapsedSet.add(id);
+      renderDomains();
+    });
+    document.getElementById("domain-filters").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-cat]");
+      if (!btn) return;
+      domainCat = btn.dataset.cat;
+      document.querySelectorAll("#domain-filters .chip").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      renderDomains();
+    });
+    document.getElementById("feature-search").addEventListener("input", (e) => { domainQuery = e.target.value; renderDomains(); });
+    document.getElementById("expand-all-btn").addEventListener("click", () => { collapsedSet.clear(); renderDomains(); });
+    document.getElementById("collapse-all-btn").addEventListener("click", () => { DATA.featureDomains.forEach((d) => collapsedSet.add(d.id)); renderDomains(); });
+
+    // ---- TAB 2: Catalog ----
+    const subBtns = document.querySelectorAll("#catalog-subtabs .sub-tab");
+    const subPanels = {
+      stages: document.getElementById("sub-stages"),
+      buildings: document.getElementById("sub-buildings"),
+      enemies: document.getElementById("sub-enemies"),
+      systems: document.getElementById("sub-systems"),
+    };
+    subBtns.forEach((btn) => btn.addEventListener("click", () => {
+      const sub = btn.dataset.sub;
+      subBtns.forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+      Object.entries(subPanels).forEach(([k, el]) => { el.hidden = k !== sub; });
+    }));
+
+    let stageRegion = "all", stageQuery = "";
+    function renderStages() {
+      const q = stageQuery.trim().toLowerCase();
+      const rows = DATA.stages.filter((s) => {
+        if (stageRegion !== "all" && String(s.chapter) !== stageRegion) return false;
+        if (!q) return true;
+        return [s.id, s.name, s.chapterName, s.devices, s.weather, ...s.unlocks, ...s.newEnemies].join(" ").toLowerCase().includes(q);
+      });
+      document.getElementById("stages-tbody").innerHTML = rows.map((s) => `
+        <tr>
+          <td><strong>第 ${esc(s.id)} 关 · ${esc(s.name)}</strong></td>
+          <td><span class="tag cat">${esc(s.chapterName)}</span></td>
+          <td><code>${s.waves}波</code> · <code>${s.gold}金</code> · <code>${s.plots}位</code></td>
+          <td>${esc(s.devices)}</td>
+          <td>${s.hasSevere ? '<span class="tag p1" style="margin-right:4px;">恶劣</span>' : ""}${esc(s.weather)}</td>
+          <td>${s.unlocks.length ? s.unlocks.map((u) => `<span class="tag p2" style="margin:0 4px 3px 0;">${esc(u)}</span>`).join("") : '<span style="color:var(--muted)">—</span>'}</td>
+          <td>
+            ${s.notable.map((n) => `<span class="tag ${n.boss ? "p0" : "p1"}" style="margin:0 4px 3px 0;">${n.boss ? "大领主" : "精英"}·${esc(n.name)}</span>`).join("")}
+            <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">初见 ${s.newEnemiesCount} 种：${esc(s.newEnemies.join("、"))}</div>
+          </td>
+        </tr>`).join("") || '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">没有匹配的关卡记录。</td></tr>';
+    }
+    document.getElementById("stage-region-filters").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-region]"); if (!btn) return;
+      stageRegion = btn.dataset.region;
+      document.querySelectorAll("#stage-region-filters .chip").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      renderStages();
+    });
+    document.getElementById("stage-search").addEventListener("input", (e) => { stageQuery = e.target.value; renderStages(); });
+
+    let buildingFilter = "all", buildingQuery = "";
+    function renderBuildings() {
+      const q = buildingQuery.trim().toLowerCase();
+      const rows = DATA.buildings.filter((b) => {
+        if (buildingFilter === "tower" && b.kind !== "tower") return false;
+        if (buildingFilter === "guard" && b.kind !== "guard") return false;
+        if (buildingFilter.startsWith("r") && b.region !== Number(buildingFilter.slice(1))) return false;
+        if (!q) return true;
+        return [b.name, b.id, b.role, b.regionName, b.unlock, ...b.paths.flatMap((p) => [p.name, p.detail])].join(" ").toLowerCase().includes(q);
+      });
+      document.getElementById("building-grid").innerHTML = rows.map((b) => `
+        <article class="b-card${b.region === 5 ? " is-artisan" : ""}" style="--bcol:${esc(b.color)}">
+          <div class="b-top">
+            <div class="b-thumb" data-zoom="${esc(b.img)}" data-zoom-cap="${esc(b.name)} · 基础形态 (${esc(b.img.replace("./", ""))})" data-zoom-pixel="1" title="点击放大查看像素素材">
+              <img src="${esc(b.img)}" alt="${esc(b.name)}" loading="lazy" />
+            </div>
+            <div class="b-top-meta">
+              <div class="b-head">
+                <div><strong>${esc(b.name)}</strong><span class="tag ${b.kind === "guard" ? "violet" : "cat"}" style="margin-left:6px;">${b.kind === "guard" ? (b.flying ? "空中拦截" : "地面拦截") : "远程炮塔"}</span></div>
+                <span class="tag ${b.region === 5 ? "p1" : "p2"} mono">${b.unlock === "奇匠" ? "奇匠特制" : "第" + esc(b.unlock) + "关"} · ${b.cost}金</span>
+              </div>
+              <div class="b-role">${esc(b.regionName)} · ${esc(b.role)}</div>
+            </div>
+          </div>
+          <div class="branch-box">${b.paths.map((p) => `
+            <div class="branch-row">
+              <div class="branch-thumb" data-zoom="${esc(p.img)}" data-zoom-cap="${esc(b.name)} · 专精「${esc(p.name)}」 (${esc(p.img.replace("./", ""))})" data-zoom-pixel="1" title="点击放大查看专精素材">
+                <img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy" />
+              </div>
+              <div class="branch-body">
+                <header><b>分支 · ${esc(p.name)}</b><span>${p.cost} 金${p.mastery ? " · " + esc(p.mastery) : ""}</span></header>
+                <p>${esc(p.detail)}</p>
+              </div>
+            </div>`).join("")}
+          </div>
+        </article>`).join("") || '<p style="color:var(--muted);padding:18px;">未找到匹配的建筑。</p>';
+    }
+    document.getElementById("building-filters").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-bfilter]"); if (!btn) return;
+      buildingFilter = btn.dataset.bfilter;
+      document.querySelectorAll("#building-filters .chip").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      renderBuildings();
+    });
+    document.getElementById("building-search").addEventListener("input", (e) => { buildingQuery = e.target.value; renderBuildings(); });
+
+    let enemyFilter = "all", enemyQuery = "";
+    function renderEnemies() {
+      const q = enemyQuery.trim().toLowerCase();
+      const rows = DATA.enemies.filter((e) => {
+        if (enemyFilter === "boss" && !e.boss) return false;
+        if (enemyFilter === "miniboss" && !e.miniboss) return false;
+        if (enemyFilter === "airborne" && !e.airborne) return false;
+        if (enemyFilter === "armored" && !e.armored) return false;
+        if (enemyFilter === "ability" && !e.ability) return false;
+        if (!q) return true;
+        return [e.name, e.id, e.stage, e.chapterName, e.abilityLabel, e.note].join(" ").toLowerCase().includes(q);
+      });
+      document.getElementById("enemy-grid").innerHTML = rows.map((e) => {
+        const cls = e.boss ? "e-card is-boss" : e.miniboss ? "e-card is-mini" : "e-card";
+        const tags = [];
+        if (e.boss) tags.push('<span class="tag p0">大领主 Boss</span>');
+        if (e.miniboss) tags.push('<span class="tag p1">精英小领主</span>');
+        if (e.airborne) tags.push('<span class="tag p2">飞行</span>');
+        if (e.armored) tags.push('<span class="tag ember">重甲</span>');
+        if (e.abilityLabel) tags.push(`<span class="tag violet">${esc(e.abilityLabel)}</span>`);
+        if (e.regen) tags.push('<span class="tag cat">自愈</span>');
+        if (e.enrage) tags.push('<span class="tag p0">半血狂暴</span>');
+        return `
+          <article class="${cls}">
+            <div class="e-top"><strong>${esc(e.name)}</strong><span class="tag cat mono">第${esc(e.stage)}关 · ${esc(e.chapterName)}</span></div>
+            <div class="e-stats"><span>HP ${e.hp}</span><span>移速 ${e.speed}</span><span>赏金 ${e.reward}</span></div>
+            ${tags.length ? `<div class="e-tags">${tags.join("")}</div>` : ""}
+            <p class="e-note">${esc(e.note)}</p>
+          </article>`;
+      }).join("") || '<p style="color:var(--muted);padding:18px;">未找到匹配的怪物。</p>';
+    }
+    document.getElementById("enemy-filters").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-efilter]"); if (!btn) return;
+      enemyFilter = btn.dataset.efilter;
+      document.querySelectorAll("#enemy-filters .chip").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      renderEnemies();
+    });
+    document.getElementById("enemy-search").addEventListener("input", (e) => { enemyQuery = e.target.value; renderEnemies(); });
+
+    function renderSystems() {
+      const sevLabel = { calm: "温和", moderate: "中等", severe: "恶劣" };
+      document.getElementById("weather-all-chips").innerHTML = DATA.weather.map((w) => `
+        <span class="w-chip" title="${esc(w.desc)}"><span class="w-dot" style="background:${esc(w.accent)}"></span><strong>${esc(w.label)}</strong><small style="color:var(--muted)">${sevLabel[w.severity]}</small></span>
+      `).join("");
+      document.getElementById("weather-severe-tbody").innerHTML = DATA.weather.filter((w) => w.severity === "severe").map((w) => `
+        <tr><td><strong style="color:${esc(w.accent)}">${esc(w.label)}</strong></td><td><span class="tag p0">${esc(w.effectSummary || "—")}</span></td><td><span class="tag cat">${esc(w.synergySummary || "—")}</span></td><td style="color:var(--muted)">${esc(w.desc)}</td></tr>
+      `).join("");
+      document.getElementById("talent-grid").innerHTML = DATA.talents.map((t) => `
+        <article class="talent-card" style="--tcol:${esc(t.accent)}">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;"><strong style="color:#fff2ce; font-size:14.5px;">${esc(t.name)}</strong><span class="tag p1 mono">${esc(t.category)} · 满级 ${t.totalStars}★</span></div>
+          <p style="font-size:12px; color:var(--muted);">${esc(t.summary)}</p>
+          <div class="talent-tiers">${t.labels.map((lb, idx) => `<span class="tag p2">${t.costs[idx]}★ ${esc(lb)}</span>`).join("")}</div>
+        </article>`).join("");
+      document.getElementById("scenery-tbody").innerHTML = DATA.scenery.map((sc) => `
+        <tr><td><strong>${esc(sc.name)}</strong></td><td><code>${esc(sc.kind)}</code></td><td><span class="tag cat">${esc(sc.region)}</span></td><td><code>${sc.cd}s</code></td><td>${esc(sc.effect)}</td></tr>
+      `).join("");
+    }
+
+    // ---- TAB 3: Milestones & Artifacts from state ----
+    document.getElementById("timeline").innerHTML = DATA.state.milestones.map((m) => `
+      <article class="mile ${m.state === "current" ? "current" : m.state === "next" ? "next" : ""}">
+        <div class="mile-head"><strong>${esc(m.version)}</strong><span>${esc(m.meta)}</span></div>
+        <ul>${m.items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul>
+      </article>
+    `).join("");
+
+    document.getElementById("artifacts-tbody").innerHTML = DATA.state.artifacts.map((a) => `
+      <tr><td><code>${esc(a.path)}</code></td><td>${esc(a.desc)}</td><td><span class="tag ${esc(a.tag)}">${esc(a.status)}</span></td></tr>
+    `).join("");
+
+    // ---- TAB 4: Architecture & Tests ----
+    function renderArchitecture() {
+      const maxLines = Math.max(...DATA.arch.map((m) => m.lines));
+      document.getElementById("arch-list").innerHTML = DATA.arch.map((m) => `
+        <div class="arch-row">
+          <div class="arch-head"><strong>${esc(m.name)} <code style="font-size:11.5px; color:var(--muted);">${esc(m.path)}</code></strong><span>${m.files} 文件 · ${m.lines.toLocaleString()} 行</span></div>
+          <div class="arch-track"><div class="arch-fill" style="width:${Math.max(8, Math.round((m.lines / maxLines) * 100))}%; background:${esc(m.color)}"></div></div>
+          <div class="arch-desc">${esc(m.desc)}</div>
+        </div>
+      `).join("");
+      document.getElementById("tests-tbody").innerHTML = DATA.testFiles.map((t) => `
+        <tr><td><code>${esc(t.file)}</code></td><td><span class="tag cat mono">${t.count} ✔</span></td><td style="color:#c9d9cf;">${esc(t.desc)}</td></tr>
+      `).join("");
+    }
+
+    // ---- Todos & Sync Export ----
+    let todos = loadTodos(), activeFilter = "all";
+    function loadTodos() {
+      try {
+        const raw = localStorage.getItem(STORAGE_TODOS);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            const localMap = new Map(parsed.map((t) => [t.id, t]));
+            const merged = DEFAULT_TODOS.map((def) => {
+              const local = localMap.get(def.id);
+              return local ? { ...def, done: Boolean(local.done) } : structuredClone(def);
+            });
+            const defIds = new Set(DEFAULT_TODOS.map((t) => t.id));
+            for (const item of parsed) {
+              if (item && item.id && !defIds.has(item.id)) merged.push(item);
+            }
+            return merged;
+          }
+        }
+      } catch {}
+      return structuredClone(DEFAULT_TODOS);
+    }
+    function saveTodos() { try { localStorage.setItem(STORAGE_TODOS, JSON.stringify(todos)); } catch {} }
+    function prioRank(p) { return p === "P0" ? 0 : p === "P1" ? 1 : 2; }
+
+    function renderTodos() {
+      const total = todos.length, done = todos.filter((t) => t.done).length, open = total - done;
+      const p0Open = todos.filter((t) => !t.done && t.prio === "P0").length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById("kpi-progress-text").textContent = `${done} / ${total} (${pct}%)`;
+      document.getElementById("kpi-progress-bar").style.width = pct + "%";
+      document.getElementById("kpi-p0-badge").textContent = p0Open ? `P0 剩余 ${p0Open}` : "P0 已清零 ✔";
+      document.getElementById("tab-open-count").textContent = String(open);
+
+      const list = document.getElementById("todo-list");
+      list.replaceChildren();
+      const filtered = todos
+        .filter((t) => activeFilter === "all" ? true : activeFilter === "open" ? !t.done : activeFilter === "done" ? t.done : t.cat === activeFilter)
+        .sort((a, b) => (a.done !== b.done ? (a.done ? 1 : -1) : prioRank(a.prio) - prioRank(b.prio)));
+
+      if (!filtered.length) {
+        const empty = document.createElement("p");
+        empty.style.cssText = "padding:18px;text-align:center;color:var(--muted);font-size:13px;";
+        empty.textContent = "当前筛选下没有待办事项。";
+        list.append(empty);
+        return;
+      }
+      for (const item of filtered) {
+        const row = document.createElement("div"); row.className = "todo-item" + (item.done ? " done" : "");
+        const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "todo-check"; cb.checked = item.done;
+        cb.addEventListener("change", () => { item.done = cb.checked; saveTodos(); renderTodos(); });
+        const main = document.createElement("div"); main.className = "todo-main";
+        const top = document.createElement("div"); top.className = "todo-top";
+        const prio = document.createElement("span"); prio.className = "tag " + item.prio.toLowerCase(); prio.textContent = item.prio;
+        const cat = document.createElement("span"); cat.className = "tag cat"; cat.textContent = item.cat;
+        const title = document.createElement("span"); title.className = "todo-title"; title.textContent = item.title;
+        top.append(prio, cat, title); main.append(top);
+        if (item.note) { const note = document.createElement("p"); note.className = "todo-note"; note.textContent = item.note; main.append(note); }
+        const del = document.createElement("button"); del.type = "button"; del.className = "todo-del"; del.title = "删除该待办"; del.textContent = "×";
+        del.addEventListener("click", () => { todos = todos.filter((t) => t.id !== item.id); saveTodos(); renderTodos(); showToast("已删除事项"); });
+        row.append(cb, main, del); list.append(row);
+      }
+    }
+
+    document.getElementById("todo-filters").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-filter]"); if (!btn) return;
+      activeFilter = btn.dataset.filter;
+      document.querySelectorAll("#todo-filters .chip").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      renderTodos();
+    });
+    document.getElementById("todo-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("todo-input"), title = input.value.trim();
+      if (!title) return;
+      todos.unshift({ id: "t-" + Date.now(), title, note: "", cat: document.getElementById("todo-cat").value, prio: document.getElementById("todo-prio").value, done: false });
+      input.value = ""; saveTodos(); renderTodos(); showToast("已添加到待办清单");
+    });
+    document.getElementById("reset-todo-btn").addEventListener("click", () => {
+      if (!confirm("确认恢复为仓库 docs/workbench-state.json 中的待办清单？")) return;
+      todos = structuredClone(DEFAULT_TODOS); saveTodos(); renderTodos(); showToast("已从仓库状态重置");
+    });
+    document.getElementById("export-state-btn").addEventListener("click", () => {
+      const nextState = { ...DATA.state, todos, defaultNote: document.getElementById("scratchpad").value };
+      const blob = new Blob([JSON.stringify(nextState, null, 2) + "\n"], { type: "application/json;charset=utf-8" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "workbench-state.json"; a.click();
+      showToast("已导出 workbench-state.json（覆盖 docs/ 后跑 npm run workbench）");
+    });
+    document.getElementById("export-todo-btn").addEventListener("click", async () => {
+      const lines = ["# 《微光防线》待办清单", ""];
+      for (const t of todos) lines.push(`- [${t.done ? "x" : " "}] [${t.prio}][${t.cat}] ${t.title}${t.note ? " — " + t.note : ""}`);
+      const md = lines.join("\n");
+      try { await navigator.clipboard.writeText(md); showToast("已复制 Markdown 待办到剪贴板"); }
+      catch { const blob = new Blob([md], { type: "text/markdown;charset=utf-8" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "glimmer-defense-todos.md"; a.click(); showToast("已导出 glimmer-defense-todos.md"); }
+    });
+
+    // ---- Commands & Assets ----
+    const cmdList = document.getElementById("cmd-list");
+    for (const item of COMMANDS) {
+      const row = document.createElement("div"); row.className = "cmd-row";
+      row.innerHTML = `<div><small>${esc(item.label)}</small><code></code></div>`;
+      row.querySelector("code").textContent = item.cmd;
+      const copyBtn = document.createElement("button"); copyBtn.type = "button"; copyBtn.className = "btn"; copyBtn.textContent = "复制";
+      copyBtn.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(item.cmd); showToast("已复制命令"); } catch { showToast("复制失败，请手动选中复制"); }
+      });
+      row.append(copyBtn); cmdList.append(row);
+    }
+
+    const gallery = document.getElementById("asset-gallery"), lightbox = document.getElementById("lightbox"), lightboxImg = document.getElementById("lightbox-img"), lightboxCap = document.getElementById("lightbox-caption");
+    function openLightbox(src, caption, pixelated = false) {
+      lightboxImg.src = src;
+      lightboxImg.classList.toggle("pixelated", Boolean(pixelated));
+      lightboxCap.textContent = caption;
+      lightbox.hidden = false;
+    }
+    document.addEventListener("click", (e) => {
+      const trigger = e.target.closest("[data-zoom]");
+      if (!trigger) return;
+      openLightbox(trigger.dataset.zoom, trigger.dataset.zoomCap || trigger.dataset.zoom, trigger.dataset.zoomPixel === "1");
+    });
+
+    const towerSheetGallery = document.getElementById("tower-sheet-gallery");
+    for (const sheet of TOWER_SHEETS) {
+      const card = document.createElement("article"); card.className = "asset-card";
+      const img = document.createElement("img"); img.className = "asset-thumb contain"; img.src = sheet.file; img.alt = sheet.title;
+      img.addEventListener("click", () => openLightbox(sheet.file, `${sheet.title} (${sheet.file.replace("./", "")})`, false));
+      const meta = document.createElement("div"); meta.className = "asset-meta"; meta.innerHTML = `<strong>${esc(sheet.title)}</strong><small>${esc(sheet.tag)}</small>`;
+      card.append(img, meta); towerSheetGallery.append(card);
+    }
+
+    let towerAssetFilter = "all";
+    function renderTowerAssetGrid() {
+      const rows = DATA.buildings.filter((b) => {
+        if (towerAssetFilter === "artisan") return b.region === 5;
+        if (towerAssetFilter === "tower") return b.kind === "tower";
+        if (towerAssetFilter === "guard") return b.kind === "guard";
+        return true;
+      });
+      document.getElementById("tower-asset-grid").innerHTML = rows.map((b) => `
+        <article class="tower-asset-card${b.region === 5 ? " is-artisan" : ""}" style="--bcol:${esc(b.color)}">
+          <div class="tower-asset-head">
+            <strong>${esc(b.name)}</strong>
+            <span class="tag ${b.region === 5 ? "p1" : "cat"} mono">${esc(b.regionName)}</span>
+          </div>
+          <div class="tower-sprite-row">
+            <div class="tower-sprite-slot" data-zoom="${esc(b.img)}" data-zoom-cap="${esc(b.name)} · 基础形态 (${esc(b.img.replace("./", ""))})" data-zoom-pixel="1" title="${esc(b.img.replace("./", ""))}">
+              <img src="${esc(b.img)}" alt="${esc(b.name)} 基础" loading="lazy" />
+              <span>基础形态</span>
+              <small>${b.kind === "guard" ? "1–2阶" : "1–3阶"}</small>
+            </div>
+            ${b.paths.map((p) => `
+              <div class="tower-sprite-slot" data-zoom="${esc(p.img)}" data-zoom-cap="${esc(b.name)} · 专精「${esc(p.name)}」 (${esc(p.img.replace("./", ""))})" data-zoom-pixel="1" title="${esc(p.img.replace("./", ""))}">
+                <img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy" />
+                <span>${esc(p.name)}</span>
+                <small>${p.cost}金</small>
+              </div>`).join("")}
+          </div>
+        </article>`).join("");
+    }
+    document.getElementById("tower-asset-filters").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-tafilter]"); if (!btn) return;
+      towerAssetFilter = btn.dataset.tafilter;
+      document.querySelectorAll("#tower-asset-filters .chip").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      renderTowerAssetGrid();
+    });
+
+    for (const asset of ASSETS) {
+      const card = document.createElement("article"); card.className = "asset-card";
+      const img = document.createElement("img"); img.className = "asset-thumb"; img.src = asset.file; img.alt = asset.title;
+      img.addEventListener("click", () => openLightbox(asset.file, `${asset.title} (${asset.file.replace("./", "")})`, false));
+      const meta = document.createElement("div"); meta.className = "asset-meta"; meta.innerHTML = `<strong>${esc(asset.title)}</strong><small>${esc(asset.tag)}</small>`;
+      card.append(img, meta); gallery.append(card);
+    }
+    const closeLightbox = () => { lightbox.hidden = true; };
+    document.getElementById("lightbox-close").addEventListener("click", closeLightbox);
+    lightbox.addEventListener("click", (e) => { if (e.target === lightbox) closeLightbox(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeLightbox(); });
+
+    // ---- Scratchpad ----
+    const pad = document.getElementById("scratchpad"), noteStatus = document.getElementById("note-status");
+    try { pad.value = localStorage.getItem(STORAGE_NOTES) ?? DEFAULT_NOTE; } catch { pad.value = DEFAULT_NOTE; }
+    let savePadTimer;
+    pad.addEventListener("input", () => {
+      noteStatus.textContent = "保存中...";
+      clearTimeout(savePadTimer);
+      savePadTimer = setTimeout(() => {
+        try { localStorage.setItem(STORAGE_NOTES, pad.value); } catch {}
+        noteStatus.textContent = "已自动保存 · " + new Date().toLocaleTimeString("zh-CN", { hour12: false });
+      }, 300);
+    });
+    document.getElementById("download-note-btn").addEventListener("click", () => {
+      const blob = new Blob([pad.value], { type: "text/markdown;charset=utf-8" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "glimmer-defense-dev-notes.md"; a.click();
+      showToast("已导出备忘录 .md");
+    });
+
+    renderDomains(); renderStages(); renderBuildings(); renderTowerAssetGrid(); renderEnemies(); renderSystems(); renderArchitecture(); renderTodos();
+  </script>
+</body>
+</html>

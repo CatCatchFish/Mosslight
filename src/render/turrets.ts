@@ -20,6 +20,9 @@ const mounts: Record<TowerId, Mount> = {
   "glaze-lance": { top: -22, length: 0 },
   "salt-caster": { top: -18, length: 0 },
   "spore-caster": { top: -43.5, length: 0 },
+  "wind-vane": { top: -21.5, length: 0 },
+  "chime-belfry": { top: -12, length: 0 },
+  "cloud-jar": { top: -22, length: 0 },
 };
 const specializationMounts: Readonly<Record<string, Mount>> = {
   sniper: { top: -21.5, length: 13.5 },
@@ -44,6 +47,12 @@ const specializationMounts: Readonly<Record<string, Mount>> = {
   flurry: { top: -21, length: 0 },
   "burst-spores": { top: -43.5, length: 0 },
   "parasitic-spores": { top: -43.5, length: 0 },
+  "twin-gale": { top: -22.5, length: 0 },
+  "reaper-vane": { top: -24.5, length: 0 },
+  "echo-bell": { top: -12, length: 0 },
+  "beacon-bell": { top: -23.5, length: 0 },
+  "chain-jars": { top: -22, length: 0 },
+  "pressure-jar": { top: -25, length: 0 },
 };
 const HEAD_PADDING = 10;
 const headCache = new Map<string, HTMLCanvasElement>();

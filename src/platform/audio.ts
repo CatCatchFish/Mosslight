@@ -1,4 +1,5 @@
 import type { WeatherCueKind } from "../content/weather.ts";
+import { hasOwn } from "../engine/has-own.ts";
 import type { EnemyId } from "../engine/types.ts";
 
 const CUES = [
@@ -80,6 +81,14 @@ export type BossSkillCue =
   | "miniboss-clam-clamp"
   | "miniboss-clam-open";
 
+export type ArtisanCue =
+  | "wind-blade"
+  | "chime-light"
+  | "chime-big"
+  | "jar-throw"
+  | "jar-blast"
+  | "jar-oil-flare";
+
 const MAX_VOICES = 14;
 const CATEGORY_INTERVALS = {
   fire: 0.05,
@@ -135,7 +144,7 @@ const MIX: Partial<Record<Cue, { readonly volume: number; readonly interval: num
 };
 
 function monsterCue(cue: Cue) {
-  return Object.hasOwn(MONSTER_CUES, cue) ? MONSTER_CUES[cue as MonsterCue] : undefined;
+  return hasOwn(MONSTER_CUES, cue) ? MONSTER_CUES[cue as MonsterCue] : undefined;
 }
 export type BossMusicTheme =
   | "boss-chief"
@@ -188,7 +197,12 @@ export class GameAudio {
 
   async resume() {
     if (!this.enabled) return;
-    const context = (this.context ??= new AudioContext());
+    const AudioCtx =
+      typeof AudioContext !== "undefined"
+        ? AudioContext
+        : (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const context = (this.context ??= new AudioCtx());
     if (!this.output) {
       this.output = context.createDynamicsCompressor();
       this.output.threshold.value = -11;
@@ -392,6 +406,44 @@ export class GameAudio {
       return;
     }
     this.triggerUi(cue);
+  }
+
+  playArtisan(cue: ArtisanCue, pan = 0) {
+    if (!this.enabled || this.volume === 0) return;
+    const context = this.context;
+    if (!context || context.state !== "running" || !this.output) return;
+    const t = context.currentTime;
+    const minGap = cue === "chime-big" ? 0.2 : cue === "jar-blast" ? 0.12 : 0.1;
+    if (t - (this.lastPlayed.get(cue) ?? -Infinity) < minGap) return;
+    this.lastPlayed.set(cue, t);
+
+    switch (cue) {
+      case "wind-blade":
+        this.synthNoise(context, t, 0.16, "bandpass", 1400, 620, 3.2, 0.22, pan);
+        this.synthTone(context, t, 0.14, 540, 820, 0.08, "triangle", pan);
+        break;
+      case "chime-light":
+        this.synthTone(context, t, 0.22, 784, 780, 0.13, "sine", pan);
+        this.synthTone(context, t + 0.01, 0.18, 1568, 1550, 0.06, "triangle", pan);
+        break;
+      case "chime-big":
+        this.synthTone(context, t, 0.56, 220, 214, 0.26, "triangle", pan);
+        this.synthTone(context, t + 0.01, 0.44, 330, 326, 0.15, "sine", pan);
+        this.synthTone(context, t + 0.015, 0.34, 660, 648, 0.08, "sine", pan);
+        break;
+      case "jar-throw":
+        this.synthTone(context, t, 0.14, 340, 640, 0.12, "sine", pan);
+        this.synthNoise(context, t, 0.09, "highpass", 1800, 2400, 1.5, 0.07, pan);
+        break;
+      case "jar-blast":
+        this.synthNoise(context, t, 0.18, "highpass", 2200, 1100, 2.2, 0.22, pan);
+        this.synthTone(context, t, 0.16, 480, 190, 0.14, "triangle", pan);
+        break;
+      case "jar-oil-flare":
+        this.synthNoise(context, t, 0.28, "lowpass", 920, 260, 1.2, 0.28, pan);
+        this.synthTone(context, t, 0.22, 180, 82, 0.18, "sawtooth", pan);
+        break;
+    }
   }
 
   private triggerUi(cue: UiCue) {

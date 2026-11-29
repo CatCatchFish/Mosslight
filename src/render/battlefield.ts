@@ -13,14 +13,30 @@ import type { SceneBounds } from "./canvas.ts";
 import { drawSceneryReaction, drawScenerySnow } from "./battle-details.ts";
 import type { SceneryReaction } from "./battle-details.ts";
 import { drawAmbient, drawCore, drawEntrance, makeAmbient } from "./scenery.ts";
+import {
+  EMBER_WARM_ZONE_RADIUS,
+  isSnowWeather,
+  towerSynergyVisual,
+  type TowerSynergyVisual,
+} from "../engine/weather-synergy.ts";
 import { drawEnemy, drawEnemyDefeat, drawEnemyWarning, drawEnemyWarningGround } from "./sprites.ts";
 import { drawTower } from "./tower-art.ts";
+import { drawBoomerangBlades, drawWeatherZonesAndJars } from "./artisan-tower-art.ts";
 import { drawGuard, drawGuardPost } from "./guards.ts";
 import { drawDeviceCarts, drawDevices, drawTrackSwitch } from "./devices.ts";
 import { drawFreezeMark, drawFrozenTower } from "./frost-boss.ts";
 import { reducedMotion } from "./motion.ts";
 import { createFootprints, drawDefeatDebris } from "./combat-details.ts";
 import { box, buildTerrain, drawEmptyPlotPad } from "./terrain.ts";
+import {
+  createBattleSnowState,
+  drawGuardPostSnow,
+  drawPlotSnow,
+  drawRoadSnow,
+  drawSnowBursts,
+  drawTowerSnow,
+  drawTreeSnow,
+} from "./snow-layer.ts";
 import { createWeatherRenderer } from "./weather.ts";
 
 interface BattleFrame {
@@ -86,6 +102,7 @@ export function createBattleRenderer(
   const isWater = (x: number, y: number) =>
     waterAt(x, y) && !decks.has(key(Math.floor(x / CELL), Math.floor(y / CELL)));
   const weatherArt = createWeatherRenderer(weather, width, height, level.seed, isWater);
+  const snowState = createBattleSnowState(level.plots.length);
   const tunnels = level.tunnels ?? [];
   const enemyVisible = (enemy: Enemy) => !enemy.escaped && !isInTunnel(enemy);
   const drawFootprints = createFootprints(isWater);
@@ -138,7 +155,10 @@ export function createBattleRenderer(
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(terrain.canvas, terrain.x, terrain.y, terrain.width, terrain.height);
     const surface = weatherArt.surface(game.wave, game.time, still);
+    snowState.step(game, surface.snow, still);
     terrain.surfaces.draw(ctx, game.time, surface.snow, still);
+    drawRoadSnow(ctx, terrain.snowSegments, surface.snow, isWater, tunnels, level.seed);
+    drawTreeSnow(ctx, terrain.snowTrees, surface.snow);
     drawScenerySnow(ctx, level, surface.snow, game.time, still);
     for (const [x, y] of level.shallows ?? []) {
       const dx = x * CELL, dy = y * CELL;
@@ -209,7 +229,7 @@ export function createBattleRenderer(
       endY * CELL + 7,
       game.time,
       game.time - game.coreHit,
-      game.health / level.health,
+      Math.min(1, game.health / game.maxHealth),
       still,
     );
     if (showRanges) {
@@ -220,7 +240,7 @@ export function createBattleRenderer(
           ctx,
           tower.x * CELL + 8,
           tower.y * CELL + 8,
-          stats.range,
+          stats.range * game.talents.towerRangeFactor,
           stats.color ?? TOWERS[tower.type].color,
         );
       }
@@ -229,9 +249,11 @@ export function createBattleRenderer(
       const [x, y] = game.level.plots[selected],
         building = game.buildingAt(selected);
       if (building && !isGuardPost(building)) {
-        drawRange(ctx, x * CELL + 8, y * CELL + 8, towerStats(building).range);
+        drawRange(ctx, x * CELL + 8, y * CELL + 8, towerStats(building).range * game.talents.towerRangeFactor);
       } else if (!building && hoveredType) {
-        const range = isGuardPostId(hoveredType) ? GUARD_BUILDINGS[hoveredType].base.reach : TOWERS[hoveredType].tiers[0].range;
+        const range = isGuardPostId(hoveredType)
+          ? GUARD_BUILDINGS[hoveredType].base.reach
+          : TOWERS[hoveredType].tiers[0].range * game.talents.towerRangeFactor;
         drawRange(ctx, x * CELL + 8, y * CELL + 8, range);
       }
     }
@@ -245,6 +267,7 @@ export function createBattleRenderer(
       }
       if (!game.buildingAt(index)) {
         drawEmptyPlotPad(ctx, px, py, level);
+        drawPlotSnow(ctx, px, py, snowState.plotSnow[index], snowState.soldRing[index]);
         ctx.save();
         ctx.globalAlpha = still ? .22 : .225 + .075 * Math.sin(uiTime / 650 + index * .51);
         ctx.strokeStyle = "#ffd38b";
@@ -288,7 +311,27 @@ export function createBattleRenderer(
         if (guard.hp > 0 || game.time - guard.hurtAt < 0.32) units.push({ y: guard.y, guard, post });
       }
     }
+    if (isSnowWeather(game.weatherId)) {
+      const pulse = still ? 0 : Math.sin(game.time * 2.6) * 0.035;
+      const radiusPx = EMBER_WARM_ZONE_RADIUS * CELL;
+      for (const tower of game.towers.values()) {
+        if (tower.type !== "ember" || tower.frost) continue;
+        const cx = tower.x * CELL + 8;
+        const cy = tower.y * CELL + 9;
+        ctx.save();
+        ctx.fillStyle = `rgba(255, 146, 56, ${0.18 + pulse})`;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        pixelOval(ctx, cx, cy, radiusPx, radiusPx * 0.92, 48, "#ff9d47", 0.78);
+        pixelOval(ctx, cx, cy, radiusPx - 2, (radiusPx - 2) * 0.92, 40, "#ffd48a", 0.45);
+      }
+    }
     drawFootprints(ctx, visibleEnemies, game.time, still);
+    if (game.weatherZones.length || game.weatherJars.length) {
+      drawWeatherZonesAndJars(ctx, game.weatherZones, game.weatherJars, game.time, still);
+    }
     const lit = beaconTargets(game.devices, visibleEnemies, game.time);
     for (const enemy of lit ?? [])
       pixelOval(ctx, enemy.x * CELL + 8, enemy.y * CELL + 9, 7.5, 4, 16, "#edf8a4", 1);
@@ -311,6 +354,7 @@ export function createBattleRenderer(
         continue;
       } else if ("post" in unit) {
         drawGuardPost(ctx, unit.post, game.time, level.towerStyle, frozenView);
+        drawGuardPostSnow(ctx, unit.post.origin[0] * CELL + 8, unit.post.origin[1] * CELL + 9, unit.post, snowState.towerSnow[unit.post.index], game.time);
         continue;
       } else if ("hp" in unit) {
         const hit = unit.projectileImpact;
@@ -341,11 +385,24 @@ export function createBattleRenderer(
           built: game.paused || tower.builtAt === undefined ? Infinity : game.time - tower.builtAt,
           upgraded: game.paused || tower.upgradedAt === undefined ? Infinity : game.time - tower.upgradedAt,
           previous: tower.previous,
+          weather: game.weatherId,
+          chimeBeat: tower.chimeBeat ?? 0,
         },
       );
-      if (tower.frost) drawFrozenTower(ctx, tower.x * CELL + 8, tower.y * CELL + 9, tower.frost, game.time, still);
+      if (tower.frost) {
+        drawFrozenTower(ctx, tower.x * CELL + 8, tower.y * CELL + 9, tower.frost, game.time, still);
+      } else {
+        const plotIdx = level.plots.findIndex(([px, py]) => px === tower.x && py === tower.y);
+        if (plotIdx >= 0) drawTowerSnow(ctx, tower.x * CELL + 8, tower.y * CELL + 9, tower, snowState.towerSnow[plotIdx], game.time);
+        const synergyVisual = towerSynergyVisual(tower.type, game.weatherId);
+        if (synergyVisual && synergyVisual !== "warm-zone") {
+          drawTowerSynergyCue(ctx, tower.x * CELL + 8, tower.y * CELL + 9, synergyVisual, game.time, tower.x * 31 + tower.y, still);
+        }
+      }
     }
+    drawSnowBursts(ctx, snowState, still);
     drawDeviceCarts(ctx, game.devices, game.time, still);
+    if (game.blades.length) drawBoomerangBlades(ctx, game.blades, still);
     for (const shot of game.projectiles) drawProjectile(ctx, shot, still);
     for (const shot of game.guardQuills) drawGuardQuill(ctx, shot, game.time, still);
     let debris = 0, spearFlashes = 0;
@@ -368,4 +425,69 @@ export function createBattleRenderer(
     }
   }
   return draw;
+}
+
+function drawTowerSynergyCue(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  kind: Exclude<TowerSynergyVisual, "warm-zone">,
+  time: number,
+  seed: number,
+  still: boolean,
+) {
+  const phase = still ? seed * 0.7 : time * 3.1 + seed * 1.3;
+  const pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin(phase);
+  if (kind === "storm") {
+    pixelOval(ctx, cx, cy + 2, 9.5, 5.5, 20, "#7fd8ff", 0.36 + pulse * 0.28);
+    if (!still) {
+      const sparkA = phase * 1.9;
+      const sx1 = Math.round(cx + Math.cos(sparkA) * 7.5);
+      const sy1 = Math.round(cy - 5 + Math.sin(sparkA * 1.4) * 3.5);
+      const sx2 = Math.round(cx - Math.cos(sparkA + 1.2) * 6.5);
+      const sy2 = Math.round(cy - 8 + Math.cos(sparkA * 1.7) * 2.5);
+      box(ctx, sx1, sy1, 2, 1, "#eaf9ff");
+      box(ctx, sx1 + 1, sy1 + 1, 1, 1, "#7fd8ff");
+      if (pulse > 0.35) box(ctx, sx2, sy2, 1, 2, "#b8eeff");
+    }
+    return;
+  }
+  if (kind === "frost") {
+    pixelOval(ctx, cx, cy + 2, 9.2, 5.2, 20, "#9ee0ff", 0.32 + pulse * 0.24);
+    for (let i = 0; i < 2; i++) {
+      const a = (still ? i * Math.PI : time * 1.6 + seed + i * Math.PI);
+      const px = Math.round(cx + Math.cos(a) * 8);
+      const py = Math.round(cy - 4 + Math.sin(a) * 3.2);
+      box(ctx, px, py, 2, 2, i === 0 ? "#e6faff" : "#99dcff");
+    }
+    return;
+  }
+  if (kind === "wind") {
+    pixelOval(ctx, cx, cy + 2, 9.4, 5.4, 20, "#dce89a", 0.28 + pulse * 0.22);
+    for (let i = 0; i < 2; i++) {
+      const a = (still ? i * Math.PI + 0.6 : time * 2.7 + seed + i * Math.PI);
+      const px = Math.round(cx + Math.cos(a) * 8.5);
+      const py = Math.round(cy - 2 + Math.sin(a) * 4);
+      box(ctx, px - 1, py, 3, 1, i === 0 ? "#f4f8c8" : "#c7e68c");
+    }
+    return;
+  }
+  if (kind === "ember") {
+    pixelOval(ctx, cx, cy + 2, 9.5, 5.5, 20, "#ff9947", 0.36 + pulse * 0.28);
+    for (let i = 0; i < 2; i++) {
+      const cycle = still ? 0.4 + i * 0.3 : (time * 0.9 + seed * 0.37 + i * 0.5) % 1;
+      const px = Math.round(cx + (i === 0 ? -4 : 4) + Math.sin(cycle * 6.28 + seed) * 1.5);
+      const py = Math.round(cy + 1 - cycle * 11);
+      box(ctx, px, py, 1, 2, cycle < 0.5 ? "#ffd782" : "#ff8d3b");
+    }
+    return;
+  }
+  // miasma
+  pixelOval(ctx, cx, cy + 2, 9.5, 5.5, 20, "#b9f062", 0.34 + pulse * 0.26);
+  for (let i = 0; i < 2; i++) {
+    const cycle = still ? 0.35 + i * 0.35 : (time * 0.75 + seed * 0.41 + i * 0.5) % 1;
+    const px = Math.round(cx + (i === 0 ? -5 : 5) + Math.cos(cycle * 6.28 + seed) * 1.5);
+    const py = Math.round(cy + 1 - cycle * 10);
+    box(ctx, px, py, 2, 2, cycle < 0.55 ? "#e5ff9c" : "#a9e354");
+  }
 }

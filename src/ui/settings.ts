@@ -1,7 +1,6 @@
 import type { GameAudio, Soundtrack } from "../platform/audio.ts";
 import type { SaveStore } from "../platform/save.ts";
 import { setArtQuality } from "../render/quality.ts";
-import type { ArtQuality } from "../render/quality.ts";
 import { openPrivacyPolicy } from "./privacy-policy.ts";
 import { $, requiredChild } from "./dom.ts";
 
@@ -96,21 +95,7 @@ export function mountSettings(
     audio.setAmbienceEnabled(enabled);
     updateToggle("ambience", enabled);
   });
-  function updateQuality(quality: ArtQuality) {
-    const button = $("art-quality");
-    const high = quality === "high";
-    button.setAttribute("aria-pressed", String(high));
-    requiredChild(button, ".setting-state").textContent = high ? "高" : "低";
-  }
-
-  $("art-quality").addEventListener("click", () => {
-    const next: ArtQuality = save.snapshot.artQuality === "high" ? "low" : "high";
-    save.setArtQuality(next);
-    setArtQuality(next);
-    updateQuality(next);
-  });
-  setArtQuality(save.snapshot.artQuality);
-  updateQuality(save.snapshot.artQuality);
+  setArtQuality("high");
   updateToggle("music", save.snapshot.music);
   updateToggle("audio", save.snapshot.sound);
   updateToggle("ambience", save.snapshot.ambience);

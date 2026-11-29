@@ -1,11 +1,14 @@
 import { mireBloomSupply, mireBossState } from "../engine/mire-rules.ts";
 import { STAGES, battleWeather, newlyIntroduced } from "../content/campaign.ts";
 import { ENEMIES } from "../content/enemies.ts";
+import { hasUpgradeableTalent, spentStars } from "../content/talents.ts";
 import { TOWERS } from "../content/towers.ts";
+import { nextStageUnlockPreview } from "../content/unlock-preview.ts";
 import { WEATHER, weatherAtWave } from "../content/weather.ts";
 import type { WeatherId, WeatherPlan, WeatherPreset } from "../content/weather.ts";
-import { DefenseGame, FROST_THAW_TAPS, supportsTargetPriority, TOWER_RESALE_PERCENT, towerStats } from "../engine/defense.ts";
+import { DefenseGame, FROST_THAW_TAPS, supportsTargetPriority, towerStats } from "../engine/defense.ts";
 import { NET_IMMUNITY } from "../engine/enemy-abilities.ts";
+import { compactWeatherAlert, isTowerWarmedByEmber, towerStageWeatherBadge } from "../engine/weather-synergy.ts";
 import { guardStats, guardUnitStats, GUARD_BRANCHES, GUARD_BUILDINGS, GUARD_MASTERIES, isGuardPost, isGuardPostId, SPEAR_THROW } from "../engine/guards.ts";
 import type { GuardBranch } from "../engine/guards.ts";
 import type { BuildingId, Effect, Enemy, EnemyId, Entry, GuardPostId, Level, Projectile, TargetPriority } from "../engine/types.ts";
@@ -19,12 +22,14 @@ import { guardPostIcon } from "../render/guards.ts";
 import { drawPostcard } from "../render/postcard.ts";
 import { spriteIcon } from "../render/sprites.ts";
 import { towerIcon } from "../render/tower-art.ts";
+import { drawUnlockPreviewIcon } from "../render/unlock-icon.ts";
 import { $, requiredChild, revealView } from "./dom.ts";
 import { mountBattleViewport } from "./battle-viewport.ts";
 import { mountBattleDevices } from "./devices.ts";
 import { icon } from "./icons.ts";
-import { rateBattle, starsText } from "./ratings.ts";
+import { rateBattle } from "./ratings.ts";
 import { mountBattleScenery } from "./scenery.ts";
+import type { TalentsController } from "./talents.ts";
 
 interface GateControl {
   entry: Entry;
@@ -43,6 +48,7 @@ interface MenuOption {
   cost: number;
   type?: BuildingId;
   path?: string;
+  synergy?: string;
   guardArt?: { type: GuardPostId; tier: 1 | 2 | GuardBranch; mastery?: boolean };
   action: () => void;
 }
@@ -51,6 +57,7 @@ export function mountBattle(
   save: SaveStore,
   audio: GameAudio,
   analytics: GameAnalytics,
+  talents: TalentsController,
   onExit: (id: string, note?: string) => void,
   onStageCleared?: (stageId: string) => void,
   onBossMusic?: (theme: BossMusicTheme | null) => void,
@@ -70,7 +77,12 @@ export function mountBattle(
   let frameId: number | null = null;
   const menu = $("menu");
   const rewards = $("gold-rewards");
-  reducedMotion.addEventListener("change", () => rewards.replaceChildren());
+  const clearRewards = () => rewards.replaceChildren();
+  if (typeof reducedMotion.addEventListener === "function") {
+    reducedMotion.addEventListener("change", clearRewards);
+  } else if (typeof reducedMotion.addListener === "function") {
+    reducedMotion.addListener(clearRewards);
+  }
   let shownGold: number | undefined, shownWave: number | undefined;
   let shownWeather: WeatherId | undefined;
   const rallyLayer = $("guard-rally");
@@ -86,6 +98,21 @@ export function mountBattle(
   let revision = -1;
   let resultShown = false,
     flashTimer: number | undefined;
+  let hintedLogRoll = false;
+  let hintedGuardRally = false;
+  let usedGuardRally = false;
+  let openedLevel: Level | null = null;
+  let openedLoadout: readonly BuildingId[] | undefined;
+  let openedExtraAvailable: readonly BuildingId[] = [];
+  let trialConsumedForSession = false;
+  function consumePendingTrials() {
+    if (trialConsumedForSession) return;
+    trialConsumedForSession = true;
+    save.consumeArtisanTrials(game.loadout);
+  }
+  let lastTutorialKey = "";
+  let tutorialBannerHideTimer: number | undefined;
+  let tutorialBannerFadeTimer: number | undefined;
   let bossStatus = "";
   let activeBossTheme: BossMusicTheme | null = null;
   function syncBossMusic(next: BossMusicTheme | null) {
@@ -93,7 +120,7 @@ export function mountBattle(
     activeBossTheme = next;
     onBossMusic?.(next);
   }
-  const heard = new WeakSet<Effect | Projectile>();
+  const heard = new WeakSet<Effect | Projectile | object>();
   const announcedMinibosses = new WeakSet<Enemy>();
   const announcedBosses = new WeakSet<Enemy>();
   let highlightEntry: string | null = null;
@@ -132,24 +159,33 @@ export function mountBattle(
     }).join(" · ");
   }
 
-  function open(level: Level, loadout?: readonly BuildingId[]) {
-    game = new DefenseGame(level, loadout, save.snapshot.talents);
-    introductions = newlyIntroduced(level.id);
-    weather = battleWeather(level);
+  function open(level: Level, loadout?: readonly BuildingId[], preserveExtra?: readonly BuildingId[]) {
+    openedLevel = level;
+    openedLoadout = loadout;
+    const activeLevel =
+      level.tutorial && save.snapshot.ratings[level.id]
+        ? { ...level, tutorial: undefined }
+        : level;
+    const extra = preserveExtra ?? save.availableArtisanTowers();
+    openedExtraAvailable = extra;
+    trialConsumedForSession = Boolean(preserveExtra);
+    game = new DefenseGame(activeLevel, loadout, save.snapshot.talents, extra);
+    introductions = newlyIntroduced(activeLevel.id);
+    weather = battleWeather(activeLevel);
     stageStartedAt = performance.now();
     analytics.logEvent("stage_start", {
-      stage_id: level.id, chapter: level.chapter, biome: level.biome ?? "unknown",
+      stage_id: activeLevel.id, chapter: activeLevel.chapter, biome: activeLevel.biome ?? "unknown",
       weather: weatherAtWave(weather, 1) ?? weather.initial,
     });
     renderBattle = createBattleRenderer($("battlefield"), game, weather);
-    drawPostcard($("battle-art"), level.chapter, level.biome, Boolean(level.bridgeDeck));
+    drawPostcard($("battle-art"), activeLevel.chapter, activeLevel.biome, Boolean(activeLevel.bridgeDeck));
     running = true;
-    $("level-caption").textContent = `第 ${level.id} 关 · ${level.name}`;
+    $("level-caption").textContent = `第 ${activeLevel.id} 关 · ${activeLevel.name}`;
     $("plots").replaceChildren();
     $("gate-markers").replaceChildren();
     $("gate-controls").replaceChildren();
-    $("gate-controls").classList.toggle("three-entries", level.entries.length === 3);
-    $("gate-controls").classList.toggle("single", level.entries.length === 1);
+    $("gate-controls").classList.toggle("three-entries", activeLevel.entries.length === 3);
+    $("gate-controls").classList.toggle("single", activeLevel.entries.length === 1);
     mountBattleControls();
     devices = mountBattleDevices(game, (name, kind) => {
       notify(kind === "sun-mirror" ? name + "已照射"
@@ -165,11 +201,16 @@ export function mountBattle(
       notify(game.track === "upper" ? "运渣口走短轨 · 兔卫已去值勤" : "运渣口走长轨 · 兔卫已去值勤");
       audio.play("interact");
     });
-    scenery = mountBattleScenery(level, (text) => {
+    scenery = mountBattleScenery(activeLevel, (text) => {
       notify(text);
-    }, (kind) => audio.play(`scenery-${kind}`));
+    }, (kind, index, cabinLit) => {
+      audio.play(`scenery-${kind}`);
+      const outcome = game.interactScenery(index, { cabinLit });
+      if (outcome.triggered) sync();
+      return outcome.note;
+    });
     $("wave-pips").replaceChildren(
-      ...level.waves.map((_, index) => {
+      ...activeLevel.waves.map((_, index) => {
         const pip = document.createElement("i");
         const pipWeather = WEATHER[weatherAtWave(weather, index + 1)];
         if (pipWeather.severity === "severe") {
@@ -179,37 +220,44 @@ export function mountBattle(
         return pip;
       }),
     );
-    $("game-view").style.setProperty("--board-ratio", String(level.width / level.height));
-    $("field").style.setProperty("--tile-width", `${100 / level.width}%`);
-    $("field").style.setProperty("--tile-height", `${100 / level.height}%`);
-    $("game-view").classList.toggle("snow-scene", level.biome === "frost");
-    $("game-view").classList.toggle("quarry-scene", level.biome === "quarry");
-    const marsh = level.biome === "wetland" || level.biome === "river-edge" || level.biome === "mire" || level.biome === "mire-edge";
+    $("game-view").style.setProperty("--board-ratio", String(activeLevel.width / activeLevel.height));
+    $("field").style.setProperty("--tile-width", `${100 / activeLevel.width}%`);
+    $("field").style.setProperty("--tile-height", `${100 / activeLevel.height}%`);
+    $("game-view").classList.toggle("snow-scene", activeLevel.biome === "frost");
+    $("game-view").classList.toggle("quarry-scene", activeLevel.biome === "quarry");
+    const marsh = activeLevel.biome === "wetland" || activeLevel.biome === "river-edge" || activeLevel.biome === "mire" || activeLevel.biome === "mire-edge";
     $("game-view").classList.toggle("marsh-scene", marsh);
-    $("game-view").classList.toggle("mire-scene", level.biome === "mire" || level.biome === "mire-edge");
+    $("game-view").classList.toggle("mire-scene", activeLevel.biome === "mire" || activeLevel.biome === "mire-edge");
     bossStatus = "";
     activeBossTheme = null;
+    lastTutorialKey = "";
+    hideTutorialBanner(true);
     revealView("game-view");
     reset();
     draw();
     startAnimation();
     void audio.resume().catch(() => {});
-    const target = level.tutorial
-      ? plots[level.tutorial.plots[0]]
+    const target = activeLevel.tutorial
+      ? plots[activeLevel.tutorial.plots[0]]
       : $("battle-settings");
     target.focus({ preventScroll: true });
   }
-  function notify(text: string, error = false, bossAlert = false) {
+  function notify(text: string, error = false, alert: boolean | "weather" | "hint" = false) {
     const notice = $("notice");
     clearTimeout(flashTimer);
     notice.textContent = text;
     notice.classList.toggle("error", error);
-    notice.classList.toggle("boss-alert", bossAlert);
+    notice.classList.toggle("boss-alert", alert === true);
+    notice.classList.toggle("weather-alert", alert === "weather");
+    notice.classList.toggle("hint-alert", alert === "hint");
+    if (alert === "weather") {
+      notice.style.setProperty("--weather-accent", WEATHER[game.weatherId].accent);
+    }
     notice.hidden = false;
     flashTimer = window.setTimeout(() => {
       notice.hidden = true;
-      notice.classList.remove("boss-alert");
-    }, bossAlert ? 3200 : 2350);
+      notice.classList.remove("boss-alert", "weather-alert", "hint-alert");
+    }, alert === "hint" ? 4200 : alert === true ? 3200 : alert === "weather" ? 2700 : 2350);
   }
   function closeMenu(restoreFocus = false) {
     const previous = selected ?? rallyPost;
@@ -259,11 +307,17 @@ export function mountBattle(
     const index = selected;
     if (index === null) return;
     if (!game.build(index, type)) return;
+    consumePendingTrials();
     analytics.logEvent("tower_build", {
       stage_id: game.level.id, tower_id: type, tier: 1,
     });
     closeMenu(true);
-    notify((isGuardPostId(type) ? GUARD_BUILDINGS[type].name : TOWERS[type].name) + "已建成");
+    if (game.level.id === "03" && isGuardPostId(type) && !hintedGuardRally) {
+      hintedGuardRally = true;
+      notify("兔卫已上路拦截！点岗哨→「调整布防」可随时移动拦截点", false, "hint");
+    } else {
+      notify((isGuardPostId(type) ? GUARD_BUILDINGS[type].name : TOWERS[type].name) + "已建成");
+    }
     audio.play("build");
     sync();
   }
@@ -282,6 +336,7 @@ export function mountBattle(
       place(button, ...point);
       button.addEventListener("click", () => {
         if (!game.setGuardRally(post.index, point)) return;
+        usedGuardRally = true;
         closeMenu(true);
         notify(GUARD_BUILDINGS[post.type].unit + "已收到换防指令");
         audio.play("interact");
@@ -331,6 +386,10 @@ export function mountBattle(
   function reset() {
     devices?.cancel();
     if (!running) return;
+    if (openedLevel?.tutorial && save.snapshot.ratings[openedLevel.id] && game.level.tutorial) {
+      open(openedLevel, openedLoadout, openedExtraAvailable);
+      return;
+    }
     for (const id of [
       "restart-dialog",
       "result-dialog",
@@ -340,7 +399,9 @@ export function mountBattle(
       if ($(id).open) $(id).close();
     closeMenu();
     viewport.reset();
-    game.reset();
+    game.reset(save.snapshot.talents);
+    lastTutorialKey = "";
+    hideTutorialBanner(true);
     syncBossMusic(null);
     audio.setAmbiencePaused(false);
     if (foreground) void audio.resume().catch(() => {});
@@ -357,6 +418,10 @@ export function mountBattle(
     speed = 1;
     resetFrameTime();
     resultShown = false;
+    hintedLogRoll = false;
+    hintedGuardRally = false;
+    usedGuardRally = false;
+    devices?.setHint(0, false);
     clearTimeout(flashTimer);
     $("notice").hidden = true;
     sync();
@@ -529,6 +594,7 @@ export function mountBattle(
     cost,
     type,
     path,
+    synergy,
     guardArt,
     action,
   }: MenuOption) {
@@ -542,13 +608,16 @@ export function mountBattle(
       const color = isGuardPostId(type) ? GUARD_BUILDINGS[type].color : path ? TOWERS[type].paths[path].color : TOWERS[type].color;
       button.style.setProperty("--tower-color", color);
     }
+    const synergyTag = synergy ? `<span class="synergy-badge">✦${synergy}</span>` : "";
     button.innerHTML =
       (type || guardArt
         ? '<span class="sprite"><canvas width="56" height="56" aria-hidden="true"></canvas></span>'
         : '<span class="branch-icon">' + icon("upgrade") + "</span>") +
-      "<span><strong>" +
-      name + (type && !path && game.level.tutorial ? "<em>推荐</em>" : "") +
+      "<span><strong><span class=\"choice-name\">" +
+      name +
+      "</span>" + (type && !path && game.level.tutorial ? "<em>推荐</em>" : "") +
       "</strong><small>" +
+      synergyTag +
       detail +
       '<span class="shortfall" hidden> · 金币不足</span></small></span><span class="cost" aria-label="' +
       cost +
@@ -580,7 +649,11 @@ export function mountBattle(
   function syncMenu() {
     if (selected === null) return;
     const post = game.guardPosts.get(selected);
-    const suggested = tutorialMarker() !== null ? game.level.tutorial?.towers[game.waveIndex] : undefined;
+    const suggested = tutorialMarker() !== null
+      ? game.level.tutorial?.towers[game.waveIndex]
+      : game.level.id === "03" && game.guardPosts.size === 0
+        ? "guard-post"
+        : undefined;
     const stock = menu.querySelector(".guard-stock");
     if (stock && post) {
       const available = post.guards.filter((guard) => guard.hp > 0 && !guard.switchDuty).length;
@@ -621,7 +694,7 @@ export function mountBattle(
       const spec = GUARD_BUILDINGS[guardPost.type];
       const branch = guardPost.branch;
       const current = guardStats(guardPost);
-      $("menu-title").innerHTML = `${current.name ?? spec.name} <small>${guardPost.tier} / ${game.maxGuardTier} 级</small>`;
+      $("menu-title").innerHTML = `<span class="menu-title-name">${current.name ?? spec.name}</span><small>${guardPost.tier}/${game.maxGuardTier}级</small>`;
       const stats = document.createElement("div");
       stats.className = "statline guard-stats";
       stats.innerHTML = `<span>${spec.unit} <b class="guard-stock"></b> · 补员 <b>${current.respawn}</b> 秒</span>
@@ -650,7 +723,7 @@ export function mountBattle(
       content.append(stats);
       const move = document.createElement("button");
       move.type = "button";
-      move.className = "choice guard-move";
+      move.className = "choice guard-move" + (game.level.id === "03" && !usedGuardRally ? " suggested" : "");
       move.innerHTML = `<span class="branch-icon">${icon("flag")}</span><strong>调整布防</strong>`;
       move.addEventListener("click", () => chooseRally(guardPost.index));
       choices.append(move);
@@ -706,12 +779,14 @@ export function mountBattle(
         }
         const candidate = TOWERS[type];
         const { cost } = candidate.tiers[0];
+        const badge = towerStageWeatherBadge(type, game.weatherId, weather);
         choices.append(
           optionButton({
             name: candidate.name,
             detail: candidate.role,
             cost,
             type,
+            synergy: badge?.short,
             action: () => chooseBuild(type),
           }),
         );
@@ -722,7 +797,7 @@ export function mountBattle(
       const stats = towerStats(tower);
       const label = tower.path ? spec.paths[tower.path].name : spec.name;
       $("menu-title").innerHTML =
-        label + ` <small>${tower.tier} / ${maxTier} 级</small>`;
+        `<span class="menu-title-name">${label}</span><small>${tower.tier}/${maxTier}级</small>`;
       const statline = document.createElement("div");
       statline.className = "statline stat-grid";
       statline.innerHTML =
@@ -744,6 +819,14 @@ export function mountBattle(
         focusTime.className = "stat-note";
         focusTime.textContent = `照射 ${stats.focus.seconds}s 蓄满 · 伤害 +${Math.round(stats.focus.bonus * 100)}%`;
         statline.append(focusTime);
+      }
+      const warmed = isTowerWarmedByEmber(tower, game.towers.values(), game.weatherId);
+      const badge = towerStageWeatherBadge(tower.type, game.weatherId, weather, warmed);
+      if (badge) {
+        const synergyNote = document.createElement("span");
+        synergyNote.className = "stat-note synergy-note";
+        synergyNote.textContent = `✦ ${badge.detail}`;
+        statline.append(synergyNote);
       }
       content.append(statline);
       if (supportsTargetPriority(tower)) {
@@ -835,7 +918,8 @@ export function mountBattle(
       sell.type = "button";
       sell.className = "sell-tower";
       const label = "出售建筑";
-      sell.innerHTML = `<span>${label}<small>返还 ${TOWER_RESALE_PERCENT}%</small></span>
+      const refundPercent = Math.round(game.talents.sellRefundRate * 100);
+      sell.innerHTML = `<span>${label}<small>返还 ${refundPercent}%</small></span>
         <b>${icon("coin")}+${saleValue}</b>`;
       sell.setAttribute("aria-label", `${label}，获得 ${saleValue} 金币`);
       sell.addEventListener("click", () => {
@@ -939,8 +1023,8 @@ export function mountBattle(
         '<canvas width="62" height="54" aria-hidden="true"></canvas><div><h3>' +
         enemy.name +
         (introductions.has(type) ? ' <span class="new-label">新遇</span>' : "") +
-        (enemy.airborne ? ' <span class="airborne-label">飞行</span>' :
-          enemy.ability?.kind === "wing-cycle" ? ' <span class="airborne-label">间歇飞行</span>' : "") +
+        (enemy.airborne ? ' <span class="airborne-label">飞行</span>'
+          : enemy.ability?.kind === "wing-cycle" ? ' <span class="airborne-label">间歇飞行</span>' : "") +
         "</h3><p>" +
         enemy.note +
         "</p><small>" +
@@ -1017,25 +1101,28 @@ export function mountBattle(
     const weatherPreset: WeatherPreset = WEATHER[weatherId];
     const indicator = $("battle-weather");
     if (shownWeather !== weatherId) {
+      const weatherNote = [weatherPreset.effectSummary, weatherPreset.synergySummary].filter(Boolean).join(" ｜ ");
+      const fullTitle = weatherPreset.label + " · " + weatherPreset.desc +
+        (weatherNote ? `（${weatherNote}）` : "");
       indicator.textContent = weatherPreset.label;
-      indicator.title = weatherPreset.label + " · " + weatherPreset.desc +
-        (weatherPreset.effectSummary ? `（${weatherPreset.effectSummary}）` : "");
+      indicator.title = fullTitle;
       indicator.dataset.severity = weatherPreset.severity;
       indicator.style.setProperty("--weather-accent", weatherPreset.accent);
-      game.applyWeather(weatherPreset);
+      game.applyWeather(weatherPreset, weatherId);
       if (shownWeather !== undefined) {
         if (weatherPreset.cue) audio.playWeather(weatherPreset.cue);
-        if (weatherPreset.severity === "severe" && weatherPreset.effectSummary)
-          notify(`${weatherPreset.label} · ${weatherPreset.effectSummary}`, false, true);
+        if (weatherPreset.severity === "severe" && (weatherPreset.effectSummary || weatherPreset.synergySummary))
+          notify(compactWeatherAlert(weatherPreset), false, "weather");
       }
       shownWeather = weatherId;
+      if (selected !== null) renderMenu();
     }
     const gain = game.gold - (shownGold ?? game.gold);
     if (gain > 0) showGoldGain(gain, resale);
     if (shownGold !== game.gold) $("gold").textContent = String(game.gold);
     shownGold = game.gold;
     $("health").innerHTML =
-      game.health + "<span>/" + game.level.health + "</span>";
+      game.health + "<span>/" + game.maxHealth + "</span>";
     const waveNumber = Math.min(game.waveIndex + 1, game.level.waves.length);
     if (shownWave !== waveNumber) {
       const number = document.createElement("strong");
@@ -1069,10 +1156,12 @@ export function mountBattle(
     tip.textContent = game.ended || game.paused ? "" : hasFrozenTower
       ? `连点冰封的炮塔 ${FROST_THAW_TAPS} 次，敲碎冰层。`
       : tutorialTip() || trackSwitchTip() ||
-      (game.awaitingFirstWave || !game.hasBuildings
-        ? (game.level.devices?.length ? "点＋布防，开战后可使用地图机关。"
-          : game.loadout.some(isGuardPostId) ? "点＋建造炮塔。派兵炮塔须靠近道路。" : "点路旁的＋建造炮塔。")
-        : "");
+      (game.level.id === "03" && game.guardPosts.size === 0 && (game.awaitingFirstWave || !game.hasBuildings)
+        ? "本关开放「兔卫岗哨」：点路旁＋建造，可派兔卫上路拦截敌人！"
+        : game.awaitingFirstWave || !game.hasBuildings
+          ? (game.level.devices?.length ? "点＋布防，开战后可使用地图机关。"
+            : game.loadout.some(isGuardPostId) ? "点＋建造炮塔。派兵炮塔须靠近道路。" : "点路旁的＋建造炮塔。")
+          : "");
     tip.hidden = !tip.textContent;
     const pause = $("pause");
     const pauseLabel = game.paused ? "继续" : "暂停";
@@ -1083,7 +1172,7 @@ export function mountBattle(
     $("speed-value").textContent = speed + "×";
     $("speed").dataset.fast = String(speed > 1);
     const healthScore = $("health").closest(".score");
-    if (healthScore) healthScore.classList.toggle("low", game.health <= Math.ceil(game.level.health * 0.35));
+    if (healthScore) healthScore.classList.toggle("low", game.health <= Math.ceil(game.maxHealth * 0.35));
     const training = tutorialMarker();
     plots.forEach((button, index) => {
       const building = game.buildingAt(index);
@@ -1093,6 +1182,7 @@ export function mountBattle(
         game.guardPoints(index).length > 0;
       button.classList.toggle("track-crew-plot", trackSite);
       button.classList.toggle("empty", !building);
+      button.classList.toggle("training-target", !building && index === training);
       let label = "空地 " + (index + 1) + "，建造防御" + (index === training ? "，教学推荐" : "");
       if (trackSite) label += "，可建道岔值勤岗哨";
       if (building && isGuardPost(building)) {
@@ -1114,47 +1204,172 @@ export function mountBattle(
     const start = $("start-first-wave");
     start.hidden = !game.awaitingFirstWave;
     start.disabled = game.paused;
+    start.classList.toggle(
+      "guide-pulse",
+      Boolean(game.level.tutorial && game.awaitingFirstWave && !game.tutorialHold && !game.paused),
+    );
     $("first-action-icon").innerHTML = icon(game.tutorialHold ? "hammer" : "play");
     $("first-action-label").textContent = game.tutorialHold ? "建造第一座塔" : "开始第 1 波";
-    if (game.ended && !resultShown) {
-      resultShown = true;
-      closeMenu();
-      $("restart-dialog").close();
-      const stars = won ? rateBattle(game.level, game.health) : 0;
-      analytics.logEvent("stage_result", {
-        stage_id: game.level.id, chapter: game.level.chapter, biome: game.level.biome ?? "unknown",
-        weather: weatherAtWave(weather, game.wave) ?? weather.initial, result: won ? "win" : "loss",
-        stars, health: game.health, wave: game.wave,
-        duration_seconds: Math.max(0, Math.round((performance.now() - stageStartedAt) / 1000)),
-      });
-      if (stars) {
-        save.recordClear(game.level.id, stars);
-        onStageCleared?.(game.level.id);
-      }
-      $("result-stars").hidden = !stars;
-      $("result-stars").textContent = stars ? starsText(stars) : "";
-      $("result-stars").setAttribute("aria-label", won ? stars + " 星" : "");
-      $("result-art").src = $("battle-art").toDataURL();
-      const next = nextPlayable();
-      $("result-next").hidden = !won || !next;
-      if (next) $("result-next").textContent = "下一站 · " + next.level!.name;
-      $("replay").className = won ? "dialog-secondary" : "action";
-      $("result-route").className = won && !next ? "action" : "dialog-secondary";
-      $("replay").textContent = won ? "再玩一次" : "重试关卡";
-      $("result-title").textContent = won
-        ? game.level.tutorial
-          ? "林场初哨 · 教学完成"
-          : "守卫成功"
-        : defeatTitle;
-      $("result-summary").textContent =
-        game.breachingBoss
-          ? ENEMIES[game.breachingBoss].name + "已突破防线，本局结束。"
-          : `第 ${game.wave} 波 · 击败 ${game.kills} 个敌人 · 核心生命 ${game.health}`;
-      $("result-dialog").showModal();
-      (won ? (next ? $("result-next") : $("result-route")) : $("replay")).focus({ preventScroll: true });
-      if (won) audio.play("victory");
-    }
+    syncTutorialBanner();
+    if (game.ended && !resultShown) showResultDialog(won);
     syncMenu();
+  }
+  function hideTutorialBanner(immediate = false) {
+    clearTimeout(tutorialBannerHideTimer);
+    clearTimeout(tutorialBannerFadeTimer);
+    const banner = $("tutorial-banner");
+    $("battle-space").classList.remove("has-tutorial-toast");
+    if (immediate || banner.hidden) {
+      banner.classList.remove("is-visible", "is-leaving");
+      banner.hidden = true;
+      return;
+    }
+    banner.classList.remove("is-visible");
+    banner.classList.add("is-leaving");
+    tutorialBannerFadeTimer = window.setTimeout(() => {
+      banner.classList.remove("is-leaving");
+      banner.hidden = true;
+    }, 220);
+  }
+  function showTutorialBanner(key: string, badge: string, text: string, durationMs: number) {
+    if (key === lastTutorialKey) return;
+    lastTutorialKey = key;
+    clearTimeout(tutorialBannerHideTimer);
+    clearTimeout(tutorialBannerFadeTimer);
+    const banner = $("tutorial-banner");
+    $("tutorial-step-badge").textContent = badge;
+    $("tutorial-banner-text").textContent = text;
+    banner.classList.remove("is-visible", "is-leaving");
+    banner.hidden = false;
+    void banner.offsetWidth;
+    banner.classList.add("is-visible");
+    $("battle-space").classList.add("has-tutorial-toast");
+    tutorialBannerHideTimer = window.setTimeout(() => {
+      hideTutorialBanner(false);
+    }, durationMs);
+  }
+  function syncTutorialBanner() {
+    const lesson = game.level.tutorial;
+    if (!lesson || save.snapshot.ratings[game.level.id] || game.ended) {
+      lastTutorialKey = "";
+      hideTutorialBanner(true);
+      return;
+    }
+    const index = game.waveIndex;
+    const hasFrost = Array.from(game.towers.values()).some((tower) => tower.type === "frost");
+    const hasCannon = Array.from(game.towers.values()).some((tower) => tower.type === "cannon");
+    if (game.tutorialHold) {
+      showTutorialBanner("step-1-build", "教学 1/4", "点亮光「＋」空地，建第一座【弩箭塔】", 4800);
+    } else if (game.awaitingFirstWave) {
+      showTutorialBanner("step-2-start", "教学 2/4", "部署完成！点「开始第 1 波」迎战", 4800);
+    } else if (index === 0) {
+      showTutorialBanner("step-2-fight", "教学 2/4", "炮塔会自动迎敌，击败怪物获得金币", 4000);
+    } else if (index === 1) {
+      if (hasFrost) {
+        showTutorialBanner("step-3-frost-ok", "教学 3/4", "冰晶塔就位！减速区与弩箭塔重叠更稳", 4000);
+      } else {
+        showTutorialBanner("step-3-frost", "教学 3/4", "疾行虫来袭！建【冰晶塔】减速敌人", 4800);
+      }
+    } else if (index === 2) {
+      if (hasCannon) {
+        showTutorialBanner("step-4-cannon-ok", "教学 4/4", "火炮已就位！可点倍速按钮加快节奏", 4000);
+      } else {
+        showTutorialBanner("step-4-cannon", "教学 4/4", "怪群将至！建【火炮塔】范围轰炸", 4800);
+      }
+    } else {
+      showTutorialBanner("step-5-free", "实战", "防线成型！自由扩建，守住剩余波次即可过关", 4200);
+    }
+  }
+  function refreshResultTalents(won: boolean) {
+    const total = save.totalStars();
+    const available = Math.max(0, total - spentStars(save.snapshot.talents));
+    const canUpgrade = hasUpgradeableTalent(save.snapshot.talents, total);
+    const cta = $("result-talents");
+    cta.hidden = !canUpgrade;
+    if (canUpgrade) {
+      $("result-talents-pill").textContent = `★ ${available} 可用`;
+      $("result-talents-note").textContent = won
+        ? "点亮星辉加护，下一关立即生效"
+        : "还有未分配星辉，强化后再战更轻松";
+    }
+  }
+  function showResultDialog(won: boolean) {
+    resultShown = true;
+    closeMenu();
+    $("restart-dialog").close();
+    const prevStars: number = save.snapshot.ratings[game.level.id] ?? 0;
+    const wasFirstClear = prevStars === 0;
+    const stars = won ? rateBattle(game.level, game.health) : 0;
+    const gainedStars = won ? Math.max(0, stars - prevStars) : 0;
+    analytics.logEvent("stage_result", {
+      stage_id: game.level.id, chapter: game.level.chapter, biome: game.level.biome ?? "unknown",
+      weather: weatherAtWave(weather, game.wave) ?? weather.initial, result: won ? "win" : "loss",
+      stars, health: game.health, wave: game.wave,
+      duration_seconds: Math.max(0, Math.round((performance.now() - stageStartedAt) / 1000)),
+    });
+    if (stars) {
+      save.recordClear(game.level.id, stars);
+      talents.refresh();
+      onStageCleared?.(game.level.id);
+    }
+    const starsBox = $("result-stars");
+    starsBox.hidden = !stars;
+    if (stars) {
+      const icons = [1, 2, 3]
+        .map((n) => `<span class="result-star ${n <= stars ? "lit" : "dim"}" style="--star-delay:${(n - 1) * 90}ms">★</span>`)
+        .join("");
+      const badge = gainedStars > 0
+        ? `<span class="result-star-gain">新获 +${gainedStars}★</span>`
+        : stars === 3
+          ? `<span class="result-star-gain perfect">完美三星</span>`
+          : "";
+      starsBox.innerHTML = `<span class="result-star-row">${icons}</span>${badge}`;
+      starsBox.setAttribute("aria-label", `通关评级 ${stars} 星${gainedStars > 0 ? `，新获 ${gainedStars} 星` : ""}`);
+    } else {
+      starsBox.replaceChildren();
+      starsBox.removeAttribute("aria-label");
+    }
+    $("result-art").src = $("battle-art").toDataURL();
+
+    const unlockCard = $("result-unlock");
+    const preview = won && wasFirstClear ? nextStageUnlockPreview(game.level.id) : null;
+    unlockCard.hidden = !preview;
+    if (preview) {
+      drawUnlockPreviewIcon($("result-unlock-art") as HTMLCanvasElement, preview);
+      $("result-unlock-badge").textContent = preview.badge;
+      $("result-unlock-title").textContent = preview.title;
+      $("result-unlock-detail").textContent = preview.detail;
+      const tagsBox = $("result-unlock-tags");
+      tagsBox.replaceChildren(
+        ...preview.tags.map((text) => {
+          const tag = document.createElement("span");
+          tag.textContent = text;
+          return tag;
+        }),
+      );
+      tagsBox.hidden = preview.tags.length === 0;
+    }
+
+    refreshResultTalents(won);
+
+    const next = nextPlayable();
+    $("result-next").hidden = !won || !next;
+    if (next) $("result-next").textContent = "下一站 · " + next.level!.name;
+    $("replay").className = won ? "dialog-secondary" : "action";
+    $("result-route").className = won && !next ? "action" : "dialog-secondary";
+    $("replay").textContent = won ? "再玩一次" : "重试关卡";
+    $("result-title").textContent = won
+      ? game.level.tutorial
+        ? "林场初哨 · 教学完成"
+        : "守卫成功"
+      : game.breachingBoss ? "防线被突破" : "核心失守";
+    $("result-summary").textContent =
+      game.breachingBoss
+        ? ENEMIES[game.breachingBoss].name + "已突破防线，本局结束。"
+        : `第 ${game.wave} 波 · 击败 ${game.kills} 个敌人 · 核心生命 ${game.health}`;
+    $("result-dialog").showModal();
+    (won ? (next ? $("result-next") : $("result-route")) : $("replay")).focus({ preventScroll: true });
+    if (won) audio.play("victory");
   }
 
   function draw() {
@@ -1209,9 +1424,18 @@ export function mountBattle(
   }
   function playCombatCues() {
     const pan = (x: number) => (x / (game.level.width - 1) - 0.5) * 0.9;
+    for (const blade of game.blades) {
+      if (heard.has(blade)) continue;
+      heard.add(blade);
+      audio.playArtisan("wind-blade", pan(blade.originX));
+    }
     for (const shot of game.projectiles) {
       if (shot.age < shot.releaseDelay || heard.has(shot)) continue;
       heard.add(shot);
+      if (shot.kind === "wind-vane" || shot.kind === "chime-belfry" || shot.kind === "cloud-jar") {
+        audio.playArtisan(shot.kind === "wind-vane" ? "wind-blade" : shot.kind === "chime-belfry" ? "chime-light" : "jar-throw", pan(shot.x));
+        continue;
+      }
       audio.play(
         shot.kind === "prism" ? "frost-fire"
           : shot.kind === "hail-mortar" ? "hail-fire"
@@ -1384,6 +1608,30 @@ export function mountBattle(
         case "mire-brace":
           audio.play("reed-brace", pan(effect.x));
           break;
+        case "chime-wave":
+          audio.playArtisan("chime-light", pan(effect.x));
+          break;
+        case "chime-big":
+          audio.playArtisan("chime-big", pan(effect.x));
+          break;
+        case "chime-dot-pop":
+          audio.play("poison-burst", pan(effect.x));
+          break;
+        case "wind-splash":
+          audio.play("step-frog", pan(effect.x));
+          break;
+        case "jar-throw":
+          audio.playArtisan("jar-throw", pan(effect.x));
+          break;
+        case "jar-blast":
+          audio.playArtisan("jar-blast", pan(effect.x));
+          break;
+        case "jar-oil-flare":
+          audio.playArtisan("jar-oil-flare", pan(effect.x));
+          break;
+        case "jar-slip":
+          audio.play("frost-hit", pan(effect.x));
+          break;
         case "pop": {
           const fallen = effect.fallen && ENEMIES[effect.fallen.type];
           if (fallen?.boss) audio.play("kill-boss", pan(effect.x));
@@ -1394,6 +1642,9 @@ export function mountBattle(
         case "enemy-dust":
         case "gate":
         case "build":
+        case "wind-vane":
+        case "chime-belfry":
+        case "cloud-jar":
           break;
         default:
           audio.play(`${effect.kind}-hit`, pan(effect.x));
@@ -1411,8 +1662,11 @@ export function mountBattle(
     lastFrame = timestamp;
     const modalOpen =
       $("settings-dialog").open ||
+      $("onboarding-dialog").open ||
       $("restart-dialog").open ||
       $("journal-dialog").open ||
+      ($("talents-dialog") as HTMLDialogElement).open ||
+      ($("check-in-dialog") as HTMLDialogElement).open ||
       $("exit-dialog").open ||
       $("route-dialog").open;
     const playing = !game.paused && !modalOpen && !game.ended;
@@ -1423,6 +1677,16 @@ export function mountBattle(
         accumulator -= 1 / 60;
       }
       playCombatCues();
+      if (game.level.id === "02" && !hintedLogRoll && game.deviceReady(0)) {
+        const inLogLane = game.enemies.some(
+          (e) => !ENEMIES[e.type].airborne && e.x >= 5.5 && e.x <= 14.5 && Math.abs(e.y - 4) <= 1.25,
+        );
+        if (inLogLane) {
+          hintedLogRoll = true;
+          devices?.setHint(0, true);
+          notify("敌群进入直道！点左下角「滚木」可碾压并眩晕敌人", false, "hint");
+        }
+      }
       for (const enemy of game.enemies) {
         const spec = ENEMIES[enemy.type];
         if (spec.boss && !announcedBosses.has(enemy)) {
@@ -1456,6 +1720,7 @@ export function mountBattle(
     audio.setAmbiencePaused(false);
     audio.suspend();
     clearTimeout(flashTimer);
+    hideTutorialBanner(true);
   }
   function exitBattle(id = game.level.id, note = "") {
     stopBattle();
@@ -1481,6 +1746,10 @@ export function mountBattle(
     const current = STAGES.findIndex((stage) => stage.id === game.level.id);
     return STAGES.slice(current + 1).find((stage) => stage.level);
   }
+  $("result-talents").addEventListener("click", () => {
+    const won = game.phase === "won";
+    talents.open(() => refreshResultTalents(won));
+  });
   $("result-next").addEventListener("click", () => {
     const next = nextPlayable();
     if (next) exitBattle(next.id);
@@ -1489,9 +1758,10 @@ export function mountBattle(
     closeMenu();
     const visible = journalEntries();
     buildJournal(visible);
-    $("journal-dialog").showModal();
     for (const type of localDiscoveries()) readDiscoveries.add(type);
     updateRoster();
+    audio.playUi("ui-open");
+    $("journal-dialog").showModal();
   });
   $("start-first-wave").addEventListener("click", () => {
     if (game.tutorialHold && game.level.tutorial) {
@@ -1499,6 +1769,7 @@ export function mountBattle(
       return;
     }
     if (!game.startFirstWave()) return;
+    consumePendingTrials();
     closeMenu();
     notify("第 1 波 · " + game.level.waves[0].title);
     sync();
@@ -1517,6 +1788,11 @@ export function mountBattle(
   $("confirm-restart").addEventListener("click", reset);
   $("replay").addEventListener("click", reset);
   $("close-menu").addEventListener("click", () => closeMenu(true));
+  $("dismiss-tutorial-banner").addEventListener("click", (event) => {
+    event.stopPropagation();
+    hideTutorialBanner(false);
+    audio.playUi("ui-close");
+  });
   function dismissOutside(target: Element) {
     if (running && !target.closest(".device-control,.device-dock-button")) devices?.cancel();
     if ((!rallyLayer.hidden && !target.closest("#guard-rally")) ||
@@ -1532,6 +1808,13 @@ export function mountBattle(
     if (event.target instanceof Element && !event.composedPath().includes($("battle-viewport")))
       dismissOutside(event.target);
   });
+  const showWeatherTip = () => {
+    if (!running) return;
+    const preset = WEATHER[game.weatherId];
+    const alertText = compactWeatherAlert(preset);
+    notify(alertText === preset.label ? `${preset.label} · ${preset.desc}` : alertText, false, "weather");
+  };
+  $("battle-weather").addEventListener("click", showWeatherTip);
   document.addEventListener("keydown", (event) => {
     if (
       !running ||

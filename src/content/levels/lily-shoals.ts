@@ -81,7 +81,7 @@ export const LILY_SHOALS: Level = {
   ],
   scenery: [
     { kind: "skiff", at: [23, 11] }, { kind: "lily-bell", at: [8, 7] }, { kind: "cabin", at: [18, 6] },
-    { kind: "drift-buoy", at: [14, 16] }, { kind: "fish-trap", at: [27, 5] },
+    { kind: "drift-buoy", at: [14, 13] }, { kind: "fish-trap", at: [27, 5] },
   ],
   waves: [
     { title: "两岸探路", hp: 1.02, groups: { west: [["weir-frog", 7, 0.79]], east: [["reed-newt", 8, 0.72]] } },

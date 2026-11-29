@@ -16,6 +16,8 @@ local.properties
 *.p12
 *.pfx
 
-# Android distribution builds
+# Android distribution builds & local media
 *.apk
 *.aab
+outputs/*.mp4
+outputs/store/icon-concepts/

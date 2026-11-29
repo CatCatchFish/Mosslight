@@ -1,4 +1,5 @@
 import { STAGES } from "../content/campaign.ts";
+import { ARTISAN_TOWERS } from "../content/towers.ts";
 import { SAVE_KEY } from "./save.ts";
 import type { SaveBackend } from "./save.ts";
 
@@ -22,7 +23,11 @@ function object(value: string | null): Record<string, unknown> | null {
 
 function withFullClear(value: string | null): string | null {
   if (value === null)
-    return JSON.stringify({ version: 1, ratings: DEBUG_CLEAR_RATINGS });
+    return JSON.stringify({
+      version: 1,
+      ratings: DEBUG_CLEAR_RATINGS,
+      unlockedArtisanTowers: [...ARTISAN_TOWERS],
+    });
   const data = object(value);
   if (!data || data.version !== 1) return value;
   return JSON.stringify({
@@ -32,6 +37,7 @@ function withFullClear(value: string | null): string | null {
         !Array.isArray(data.ratings) ? data.ratings : {}),
       ...DEBUG_CLEAR_RATINGS,
     },
+    unlockedArtisanTowers: [...ARTISAN_TOWERS],
   });
 }
 

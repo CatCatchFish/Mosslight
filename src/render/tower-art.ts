@@ -1,5 +1,14 @@
 import { paintSaltCaster, paintSporeCaster } from "./mire-expansion-art.ts";
 import type { SporePose } from "./mire-expansion-art.ts";
+import {
+  animateChimeBelfry,
+  animateCloudJar,
+  animateWindVane,
+  paintChimeBelfry,
+  paintCloudJar,
+  paintWindVane,
+} from "./artisan-tower-art.ts";
+import type { WeatherId } from "../content/weather.ts";
 import { TOWERS } from "../content/towers.ts";
 import { headingVector } from "../engine/formation.ts";
 import type { Heading } from "../engine/formation.ts";
@@ -167,6 +176,9 @@ const bodies: Record<TowerId, Painter> = {
   "glaze-lance": paintGlazeLance,
   "salt-caster": (r, p) => paintSaltCaster(r, p, 1),
   "spore-caster": (r, p) => paintSporeCaster(r, p, 1),
+  "wind-vane": (r, p) => paintWindVane(r, p, null),
+  "chime-belfry": (r, p) => paintChimeBelfry(r, p, null),
+  "cloud-jar": (r, p) => paintCloudJar(r, p, null),
 };
 
 const bodiesCache = new Map<string, HTMLCanvasElement>();
@@ -187,7 +199,8 @@ function towerBody(type: TowerId, tier: number, path: string | null, accent: str
     const art = path && SPECIALIZATION_ART[type][path];
     if (art) {
       const span = type === "arrow" || type === "storm" ? 16 : 20;
-      const regional = type === "hail-mortar" || type === "glaze-lance" || type === "spore-caster";
+      const regional = type === "hail-mortar" || type === "glaze-lance" || type === "spore-caster" ||
+        type === "wind-vane" || type === "chime-belfry" || type === "cloud-jar";
       if (!regional) {
         p("#233a36", [-span - 4, 3], [-span - 2, -1], [-span + 4, -6], [span - 5, -6],
           [span + 2, -1], [span + 4, 3], [span - 1, 7], [-span, 7]);
@@ -263,11 +276,14 @@ interface TowerPose {
   built: number;
   upgraded: number;
   previous: { tier: number; path: string | null } | undefined;
+  weather?: WeatherId;
+  chimeBeat?: number;
 }
 
 const SHADOW_WIDTH: Record<TowerId, number> = {
   arrow: 8, cannon: 11, ballista: 11, frost: 9, ember: 9, storm: 8, net: 10, prism: 8,
   "hail-mortar": 11, "glaze-lance": 9, "salt-caster": 12, "spore-caster": 12,
+  "wind-vane": 10, "chime-belfry": 11, "cloud-jar": 11,
 };
 
 export function drawTower(
@@ -364,7 +380,7 @@ export function drawTower(
 function drawTowerForm(
   ctx: CanvasRenderingContext2D, x: number, y: number,
   type: TowerId, tier: number, path: string | null,
-  { heading = 0, time = 0, age: releaseAge = Infinity, load = 1, reducedMotion = false, focus = 0, style }: Partial<TowerPose>,
+  { heading = 0, time = 0, age: releaseAge = Infinity, load = 1, reducedMotion = false, focus = 0, style, weather = "clear", chimeBeat = 0 }: Partial<TowerPose>,
   rich: boolean,
 ) {
   const spec = TOWERS[type];
@@ -389,6 +405,19 @@ function drawTowerForm(
   const compression = reducedMotion || rich ? 0 : .05 * Math.max(0, 1 - age / .06);
   stamp(ctx, body, x, y, 1 - compression);
   if (type === "salt-caster") return;
+
+  if (type === "wind-vane") {
+    animateWindVane(ctx, { x, y, beat, age, load, accent, rich: rich && !reducedMotion, weather, chimeBeat, path });
+    return;
+  }
+  if (type === "chime-belfry") {
+    animateChimeBelfry(ctx, { x, y, beat, age, load, accent, rich: rich && !reducedMotion, weather, chimeBeat, path });
+    return;
+  }
+  if (type === "cloud-jar") {
+    animateCloudJar(ctx, { x, y, beat, age, load, accent, rich: rich && !reducedMotion, weather, chimeBeat, path });
+    return;
+  }
 
   const art = path && SPECIALIZATION_ART[type][path];
   if (art) {

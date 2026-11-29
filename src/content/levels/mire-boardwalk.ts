@@ -95,9 +95,9 @@ export const MIRE_BOARDWALK: Level = {
   ],
   scenery: [
     { kind: "bog-idol", at: [18, 4] },
-    { kind: "glow-pod", at: [25, 4] },
+    { kind: "glow-pod", at: [23, 6] },
     { kind: "skiff", at: [22, 13] },
-    { kind: "ruins", at: [27, 14] },
+    { kind: "ruins", at: [27, 12] },
     { kind: "reeds", at: [3, 3] },
     { kind: "fish-trap", at: [7, 13] },
   ],

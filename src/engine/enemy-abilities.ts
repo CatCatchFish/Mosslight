@@ -131,7 +131,8 @@ export function exposedDamageFactor(enemy: Enemy) {
   else if (ability?.kind === "quills")
     factor = quillsSpent(enemy) ? ability.exposedFactor : ability.guardedFactor;
   else if (ability?.kind === "glide") factor = activeTurnBurst(enemy)?.exposedFactor ?? 1;
-  return factor * (light?.multiplier ?? 1);
+  const artisan = enemy.artisanExpose && enemy.age < enemy.artisanExpose.until ? enemy.artisanExpose.multiplier : 1;
+  return factor * (light?.multiplier ?? 1) * artisan;
 }
 
 export function sunExposure(enemy: Enemy) {

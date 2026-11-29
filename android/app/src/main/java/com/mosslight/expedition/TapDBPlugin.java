@@ -170,7 +170,10 @@ public class TapDBPlugin extends Plugin {
             TapTapEventOptions eventOptions = TapTapEventOptions.builder()
                 .channel("android-direct")
                 .autoIAPEventEnabled(false)
-                // This game needs no OAID or ad attribution; avoid reflection-based collection.
+                // Disable Java-layer MSA reflection OAID lookup; note that tap-core's bundled
+                // tap-themislite native module may still read OAID via system interfaces after
+                // TapTapSdk.init() (only called after explicit user consent), which is disclosed
+                // in the inline privacy policy.
                 .disableReflectionOAID(true)
                 .overrideBuiltInParameters(false)
                 .build();

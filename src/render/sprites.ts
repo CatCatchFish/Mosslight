@@ -26,6 +26,7 @@ import type { MammothPose } from "./regional-minibosses.ts";
 import type { NewEnemy } from "./late-game.ts";
 import { atlasEnemySprite, hasEnemyAtlas } from "./enemy-atlas.ts";
 import type { AtlasEnemy } from "./enemy-atlas.ts";
+import { hasOwn } from "../engine/has-own.ts";
 import { REGIONAL_ENEMIES } from "../content/regional-enemies.ts";
 import { ORIGIN_X, ORIGIN_Y, SIZE, paintSprite, SPRITE_DETAIL, stamp } from "./pixel-sprite.ts";
 import type { Rect, Shape } from "./pixel-sprite.ts";
@@ -938,7 +939,7 @@ export function drawEnemy(ctx: CanvasRenderingContext2D, enemy: Enemy, time: num
   const venom = enemy.type === "vine-viper";
   const crawler = venom;
   const fightingFrame = striking || launch > 0 ? 2 : preparing ? 1 : 3;
-  const regional = Object.hasOwn(REGIONAL_ENEMIES, enemy.type);
+  const regional = hasOwn(REGIONAL_ENEMIES, enemy.type);
   const regionalAction = regional && (action !== undefined || (attack !== undefined && ability?.kind !== "quills"));
   const skillPose = enemy.type === "blizzard-elk" || enemy.type === "slag-colossus" || enemy.type === "frost-bear" || enemy.type === "frost-yeti"
     || enemy.type === "mire-treant" || enemy.type === "mire-croc" || enemy.type === "bloat-sporer";

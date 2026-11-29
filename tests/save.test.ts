@@ -26,7 +26,7 @@ test("the Web save migrates existing ratings and landmarks", async () => {
     version: 1,
     ratings: { "01": 3 },
     landmarks: ["hut", "ferry"],
-    sound: false,
+    sound: true,
     music: true,
     ambience: true,
     soundVolume: 100,
@@ -34,9 +34,15 @@ test("the Web save migrates existing ratings and landmarks", async () => {
     artQuality: "high",
     loadouts: {},
     talents: {},
+    checkIn: { claimedDays: 0, lastClaimDate: null, lastClaimAt: 0 },
     seenTowers: [],
     reviewPrompts: [],
     reviewOpened: false,
+    onboardingDone: true,
+    firstStageGuideDone: true,
+    unlockedArtisanTowers: [],
+    artisanTrialUsed: [],
+    artisanTrialArmed: [],
   });
   assert.deepEqual(JSON.parse(data.get(SAVE_KEY) ?? ""), store.snapshot);
 });
@@ -49,7 +55,7 @@ test("back-to-back writes preserve progression and independent audio settings", 
   store.recordClear("01", 1);
   store.discover("hut");
   store.discover("hut");
-  store.setSound(true);
+  store.setSound(false);
   store.setMusic(false);
   store.setAmbience(false);
   store.setVolume("soundVolume", 0);
@@ -64,7 +70,7 @@ test("back-to-back writes preserve progression and independent audio settings", 
     version: 1,
     ratings: { "01": 3 },
     landmarks: ["hut"],
-    sound: true,
+    sound: false,
     music: false,
     ambience: false,
     soundVolume: 0,
@@ -72,9 +78,15 @@ test("back-to-back writes preserve progression and independent audio settings", 
     artQuality: "low",
     loadouts: { "06": ["cannon", "ember"], "10": ["storm", "arrow", "ballista"] },
     talents: {},
+    checkIn: { claimedDays: 0, lastClaimDate: null, lastClaimAt: 0 },
     seenTowers: [],
     reviewPrompts: [],
     reviewOpened: false,
+    onboardingDone: true,
+    firstStageGuideDone: true,
+    unlockedArtisanTowers: [],
+    artisanTrialUsed: [],
+    artisanTrialArmed: [],
   });
 });
 

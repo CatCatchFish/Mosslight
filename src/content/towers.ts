@@ -1,23 +1,80 @@
+import { hasOwn } from "../engine/has-own.ts";
 import { isGuardPostId } from "../engine/guards.ts";
-import type { BuildingId, Level, TowerId, TowerSpec } from "../engine/types.ts";
+import type { ArtisanTowerId, BuildingId, Level, TowerId, TowerSpec } from "../engine/types.ts";
 
 export const LOADOUT_LIMIT = 5;
+
+export const ARTISAN_TOWERS: readonly ArtisanTowerId[] = [
+  "wind-vane",
+  "chime-belfry",
+  "cloud-jar",
+];
+
+export const ARTISAN_REGION = 5;
+
+export const ARTISAN_GROUP = {
+  name: "奇匠特制",
+  short: "奇匠",
+  color: "#f6cf78",
+  surface: "#2d251b",
+} as const;
+
+export const ARTISAN_META: Readonly<Record<ArtisanTowerId, {
+  readonly tagline: string;
+  readonly highlight: string;
+  readonly weatherNote: string;
+}>> = {
+  "wind-vane": {
+    tagline: "全气候变色龙 · 回旋双段风刃",
+    highlight: "沿直线往返切割敌群，随 16 套天气实时切换青铜/砂金/水涡/火轮/霜环/瘴风 6 种形态。",
+    weatherNote: "风沙顺风增程减速 · 雷雨水花溅射 · 熔烬灼烧 · 暴雪碎冰 · 毒瘴破甲",
+  },
+  "chime-belfry": {
+    tagline: "节拍鼓舞 · 第 4 响震退共鸣",
+    highlight: "前 3 响轻音为周围友塔打节拍加速，第 4 响大钟震退漏线敌军、打断蓄力并触发天气共振。",
+    weatherNote: "风沙传音扩圈 · 雷雨引雷缩至 3 拍 · 暴雪震裂冰壳 · 熔烬/瘴暴引爆 DoT",
+  },
+  "cloud-jar": {
+    tagline: "收集天象装罐 · 路径气象地雷",
+    highlight: "波次间歇即可提前在道路预铺气象罐，怪物踩爆即绽放 6 种天象功能区与趣味连锁。",
+    weatherNote: "晴露易伤 · 雷雨导电水洼 · 风沙流沙 · 熔烬油塘爆燃 · 暴雪打滑冰面 · 毒沼酸泡",
+  },
+};
+
+export function isArtisanTower(id: BuildingId | string): id is ArtisanTowerId {
+  return id === "wind-vane" || id === "chime-belfry" || id === "cloud-jar";
+}
+
+export function validArtisanSelection(value: unknown): ArtisanTowerId[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((id): id is ArtisanTowerId => typeof id === "string" && isArtisanTower(id)))];
+}
 
 export function validTowerSelection(value: unknown): BuildingId[] {
   if (!Array.isArray(value)) return [];
   const types = value.map((id) => id === "rivet-foundry" ? "griffin-roost" : id).filter(
     (id): id is BuildingId => typeof id === "string" &&
-      (Object.hasOwn(TOWERS, id) || isGuardPostId(id)),
+      (hasOwn(TOWERS, id) || isGuardPostId(id)),
   );
   return [...new Set(types)];
 }
 
-export function levelTowerOptions(level: Level) {
-  return validTowerSelection(level.guardPost ? [...level.towers, "guard-post"] : level.towers);
+export function levelTowerOptions(level: Level, extraAvailable?: readonly BuildingId[]) {
+  const base = level.guardPost ? [...level.towers, "guard-post"] : [...level.towers];
+  if (extraAvailable?.length && !level.tutorial) {
+    for (const id of extraAvailable) {
+      if (isArtisanTower(id)) base.push(id);
+    }
+  }
+  return validTowerSelection(base);
 }
 
-export function battleLoadout(level: Level, selection?: readonly BuildingId[]) {
-  const available = levelTowerOptions(level);
+export function battleLoadout(
+  level: Level,
+  selection?: readonly BuildingId[],
+  extraAvailable?: readonly BuildingId[],
+) {
+  const available = levelTowerOptions(level, extraAvailable);
   const picked = level.tutorial
     ? []
     : validTowerSelection(selection).filter((type) => available.includes(type));
@@ -41,12 +98,16 @@ export const BUILDING_REGION: Readonly<Record<BuildingId, number>> = {
   "reed-post": 4,
   "salt-caster": 4,
   "spore-caster": 4,
+  "wind-vane": ARTISAN_REGION,
+  "chime-belfry": ARTISAN_REGION,
+  "cloud-jar": ARTISAN_REGION,
 };
 
 export const ALL_BUILDINGS: readonly BuildingId[] = [
   "arrow", "cannon", "frost", "ember", "ballista", "net", "prism", "storm",
   "hail-mortar", "glaze-lance", "salt-caster", "spore-caster",
   "guard-post", "griffin-roost", "frost-kennel", "reed-post",
+  "wind-vane", "chime-belfry", "cloud-jar",
 ];
 
 // 一至三级使用 tiers，四级按方向选择 paths。
@@ -472,6 +533,143 @@ export const TOWERS: Readonly<Record<TowerId, TowerSpec>> = {
         name: "寄生", detail: "毒孢持续 5.5 秒 · 最多向近邻传播三跳",
         cost: 135, damage: 58, range: 4.25, interval: 1.28, color: "#9fd2a0",
         spore: { damagePerSecond: 12, duration: 5.5, spread: 1.75, jumps: 3 },
+      },
+    },
+  },
+  "wind-vane": {
+    name: "风标回旋塔",
+    role: "往返穿透 · 全气候变身风刃",
+    sprite: "wind-vane",
+    flight: [0.09, 12],
+    color: "#c9e4c5",
+    tiers: [
+      { cost: 110, damage: 15, range: 3.5, interval: 1.15, boomerang: { width: 0.55 } },
+      { cost: 85, damage: 21, range: 3.68, interval: 1.08, boomerang: { width: 0.6 } },
+      { cost: 65, damage: 27, range: 3.85, interval: 1.02, boomerang: { width: 0.65 } },
+    ],
+    paths: {
+      "twin-gale": {
+        name: "双轮切风",
+        detail: "交错甩出 2 枚风刃，形成 X 型双段交叉火力网",
+        cost: 125,
+        damage: 22,
+        range: 3.95,
+        interval: 1.06,
+        color: "#a8ebd6",
+        boomerang: { width: 0.56, count: 2, spreadAngle: 0.2 },
+      },
+      "reaper-vane": {
+        name: "逆风巨镰",
+        detail: "大型风刃在折返点悬停绞杀 0.85 秒后再回切",
+        cost: 130,
+        damage: 40,
+        range: 4.15,
+        interval: 1.42,
+        color: "#f4d58d",
+        boomerang: { width: 0.78, hoverSeconds: 0.85, hoverTicks: 2, hoverDamage: 16 },
+      },
+    },
+  },
+  "chime-belfry": {
+    name: "鸣钟共鸣塔",
+    role: "节拍鼓舞 · 第 4 响震退共鸣",
+    sprite: "chime-belfry",
+    flight: [0.08, 30],
+    color: "#e8c87a",
+    tiers: [
+      {
+        cost: 105, damage: 12, range: 2.4, interval: 1.05,
+        chime: {
+          radius: 2.4, auraRadius: 2.2, hasteBonus: 0.08, beatCycle: 4,
+          bigDamage: 18, knockback: 0.45, bossExpose: { multiplier: 1.12, duration: 2.5 },
+        },
+      },
+      {
+        cost: 85, damage: 17, range: 2.55, interval: 1.0,
+        chime: {
+          radius: 2.55, auraRadius: 2.2, hasteBonus: 0.1, beatCycle: 4,
+          bigDamage: 26, knockback: 0.5, bossExpose: { multiplier: 1.14, duration: 2.6 },
+        },
+      },
+      {
+        cost: 65, damage: 22, range: 2.7, interval: 0.95,
+        chime: {
+          radius: 2.7, auraRadius: 2.2, hasteBonus: 0.12, beatCycle: 4,
+          bigDamage: 34, knockback: 0.55, bossExpose: { multiplier: 1.16, duration: 2.8 },
+        },
+      },
+    ],
+    paths: {
+      "echo-bell": {
+        name: "回音铜钟",
+        detail: "第 4 响触发 0.5 秒双连震退，强效打断冲锋与漏线",
+        cost: 125,
+        damage: 26,
+        range: 2.85,
+        interval: 0.95,
+        color: "#ffd884",
+        chime: {
+          radius: 2.85, auraRadius: 2.3, hasteBonus: 0.12, beatCycle: 4,
+          bigDamage: 32, knockback: 0.55, bossExpose: { multiplier: 1.16, duration: 2.8 },
+          doubleEcho: { delay: 0.5, damage: 24, knockback: 0.35 },
+        },
+      },
+      "beacon-bell": {
+        name: "领航灯钟",
+        detail: "鼓舞扩至 2.8 格（+16% 攻速），额外缓和 20% 恶劣天气惩罚",
+        cost: 130,
+        damage: 20,
+        range: 2.8,
+        interval: 0.95,
+        color: "#9be5d8",
+        chime: {
+          radius: 2.8, auraRadius: 2.8, hasteBonus: 0.16, beatCycle: 4,
+          bigDamage: 28, knockback: 0.48, bossExpose: { multiplier: 1.18, duration: 3.0 },
+          weatherMitigation: 0.2,
+        },
+      },
+    },
+  },
+  "cloud-jar": {
+    name: "云罐捕天塔",
+    role: "采天象装罐 · 路径气象地雷",
+    sprite: "cloud-jar",
+    flight: [0.16, 16],
+    color: "#a9d6e5",
+    tiers: [
+      {
+        cost: 115, damage: 22, range: 3.6, interval: 3.2,
+        jar: { maxJars: 3, triggerRadius: 0.55, blastRadius: 1.1, zoneDuration: 2.5 },
+      },
+      {
+        cost: 90, damage: 32, range: 3.8, interval: 2.95,
+        jar: { maxJars: 3, triggerRadius: 0.55, blastRadius: 1.2, zoneDuration: 2.7 },
+      },
+      {
+        cost: 70, damage: 44, range: 4.0, interval: 2.75,
+        jar: { maxJars: 3, triggerRadius: 0.6, blastRadius: 1.3, zoneDuration: 2.9 },
+      },
+    ],
+    paths: {
+      "chain-jars": {
+        name: "连环串罐",
+        detail: "上限升至 4 枚，1.35 格内多米诺连锁引爆且半径 +20%",
+        cost: 130,
+        damage: 48,
+        range: 4.1,
+        interval: 2.45,
+        color: "#f5c678",
+        jar: { maxJars: 4, triggerRadius: 0.62, blastRadius: 1.35, zoneDuration: 3.0, chainRadius: 1.35 },
+      },
+      "pressure-jar": {
+        name: "高压晴雨罐",
+        detail: "投掷超大高压罐：2.2 格持续 4.5 秒领域，波及低空飞行怪",
+        cost: 135,
+        damage: 74,
+        range: 4.2,
+        interval: 4.6,
+        color: "#9be0ff",
+        jar: { maxJars: 1, triggerRadius: 0.72, blastRadius: 2.2, zoneDuration: 4.5, hitsAir: true },
       },
     },
   },

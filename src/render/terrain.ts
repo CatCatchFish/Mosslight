@@ -762,10 +762,12 @@ export function buildTerrain(level: Level, routes: readonly Route[], visible: Sc
       for (const route of routes) drawMineRail(ctx, route, painted);
     } else drawMineRail(ctx, routes[0]);
   }
+  const snowTrees: { x: number; y: number; size: number }[] = [];
   for (const [x, y, size, variant, kind] of decor) {
     if (quarry) rockLedge(ctx, x, y, size * .9, variant ? .23 : -.15);
     else if (rift) drawRiftOutcrop(ctx, x, y, size * .85, variant);
     else {
+      if (kind === "frost-pine") snowTrees.push({ x, y, size });
       const paint = (surface: CanvasRenderingContext2D) => kind === "broadleaf"
         ? broadleaf(surface, x, y, size * .82)
         : kind === "swamp"
@@ -790,7 +792,7 @@ export function buildTerrain(level: Level, routes: readonly Route[], visible: Sc
     (x, y) => !covered(x, y) && !nearPlot.has(key(x, y)) && !reserved.has(key(x, y)), seeded(level.seed + 93),
     rift ? "rift" : mire && !mireEdge ? "mire" : "default");
   return {
-    canvas, ...bounds, surfaces,
+    canvas, ...bounds, surfaces, snowTrees, snowSegments: segments,
     drawFoliage(ctx: CanvasRenderingContext2D, wind: number, time: number) {
       for (const { canvas, x, y, size } of foliage) {
         // The ground anchor stays still while the tips bend with the weather.

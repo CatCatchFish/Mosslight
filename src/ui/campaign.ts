@@ -13,6 +13,7 @@ import type { Level, Point, BuildingId } from "../engine/types.ts";
 import type { GameAudio } from "../platform/audio.ts";
 import type { GameAnalytics } from "../platform/analytics.ts";
 import type { SaveStore } from "../platform/save.ts";
+import { supportsCss } from "../platform/compat.ts";
 import {
   makeLandmarkCrop,
   makeTrailScout,
@@ -26,32 +27,86 @@ import { $, revealView } from "./dom.ts";
 import { icon } from "./icons.ts";
 import { mountLoadout } from "./loadout.ts";
 import { starsText } from "./ratings.ts";
-import { mountTalents } from "./talents.ts";
+import type { TalentsController } from "./talents.ts";
 
 export function mountCampaign(
   save: SaveStore,
   audio: GameAudio,
   analytics: GameAnalytics,
+  talents: TalentsController,
   onEnter: (level: Level, loadout?: readonly BuildingId[]) => void,
   onUnlock?: () => void,
   onMapReady?: () => void,
+  onOpenCheckIn?: () => void,
 ) {
   const playable = STAGES.filter((stage) => stage.level);
   let unlockedMax = unlockedThroughIndex(save.snapshot.ratings);
+  const unlockedPlayable = playable.filter((stage) => stage.index <= unlockedMax);
   let mapSelection =
-    playable.filter((stage) => stage.index <= unlockedMax).at(-1) ?? playable[0];
+    (unlockedPlayable.length ? unlockedPlayable[unlockedPlayable.length - 1] : undefined) ?? playable[0];
   const lastStops = new Map<number, Stage>();
   const regionButtons: HTMLButtonElement[] = [];
   const regionLabels: HTMLElement[] = [];
   let visibleRegion = -1;
-  const showStageLoadout = mountLoadout(save, audio, analytics);
-  const refreshTalents = mountTalents(save, audio, analytics);
+  const loadout = mountLoadout(save, audio, analytics, onOpenCheckIn);
+  const refreshTalents = () => talents.refresh();
   let campaignNodes: { node: HTMLButtonElement; small: HTMLSpanElement }[] = [];
   let landmarkButtons: { place: Landmark; button: HTMLButtonElement }[] = [];
   let wildlifeTimer: number | undefined;
   let descriptionExpanded = false;
   let descriptionRaf = 0;
   let walkRaf = 0;
+  let refreshMapWorldSize = () => {};
+  let firstStageGuideActive = false;
+
+  function enterStage(stage: Stage) {
+    const mission = stage.level;
+    if (!mission) return;
+    dismissFirstStageGuide();
+    audio.playUi("ui-confirm");
+    const chosen = save.globalLoadout.length
+      ? save.globalLoadout
+      : save.snapshot.loadouts[stage.id];
+    onEnter(mission, chosen);
+  }
+
+  function updateFirstStageSpotlight() {
+    if (!firstStageGuideActive) return;
+    const mapSpace = document.querySelector<HTMLElement>(".map-space");
+    const node = campaignNodes[0]?.node;
+    if (!mapSpace || !node) return;
+    const spaceRect = mapSpace.getBoundingClientRect();
+    const nodeRect = node.getBoundingClientRect();
+    if (spaceRect.width < 1 || spaceRect.height < 1 || nodeRect.width < 1) return;
+    const cx = nodeRect.left - spaceRect.left + nodeRect.width / 2;
+    const cy = nodeRect.top - spaceRect.top + nodeRect.height / 2;
+    mapSpace.style.setProperty("--guide-x", `${cx.toFixed(1)}px`);
+    mapSpace.style.setProperty("--guide-y", `${cy.toFixed(1)}px`);
+  }
+
+  function applyFirstStageGuideDom(celebrate = false) {
+    const tutorialStage = STAGES.find((stage) => stage.level?.tutorial) ?? STAGES[0];
+    const active = firstStageGuideActive && Boolean(mapSelection.level?.tutorial);
+    $("campaign-view").classList.toggle("first-stage-guide", active);
+    $("first-stage-guide").hidden = !active;
+    campaignNodes.forEach(({ node }, i) => {
+      node.classList.toggle("guide-first-stage", active && STAGES[i].id === tutorialStage.id);
+    });
+    $("start-level").classList.toggle("guide-pulse", active);
+    $("start-level").classList.toggle("guide-first-cta", active);
+    if (active) {
+      updateFirstStageSpotlight();
+      requestAnimationFrame(updateFirstStageSpotlight);
+      if (celebrate) spawnUnlockSpark(tutorialStage);
+    }
+  }
+
+  function dismissFirstStageGuide() {
+    if (!firstStageGuideActive) return;
+    firstStageGuideActive = false;
+    save.markFirstStageGuideDone();
+    applyFirstStageGuideDom(false);
+  }
 
   function syncDescriptionToggle() {
     const wrap = $("stage-desc");
@@ -293,7 +348,11 @@ export function mountCampaign(
         const stages = STAGES.filter(
           (stage) => stage.chapter === index && stage.index <= unlockedMax,
         );
-        selectStage(lastStops.get(index) ?? stages.at(-1) ?? stages[0]);
+        selectStage(
+          lastStops.get(index) ??
+            (stages.length ? stages[stages.length - 1] : undefined) ??
+            stages[0],
+        );
       });
       $("region-tabs").append(tab);
       regionButtons.push(tab);
@@ -319,6 +378,13 @@ export function mountCampaign(
         }
         stars.style.setProperty("--spark-delay", -(stage.index * 1.27) + "s");
         node.append(stars);
+        if (stage.level.tutorial) {
+          const callout = document.createElement("span");
+          callout.className = "guide-node-tag";
+          callout.setAttribute("aria-hidden", "true");
+          callout.textContent = "第 1 关 · 点此出发";
+          node.append(callout);
+        }
       } else {
         const question = document.createElement("span");
         question.className = "marker-question";
@@ -329,6 +395,10 @@ export function mountCampaign(
       positionWorldItem(node, WAYPOINTS[stage.index]);
       node.addEventListener("click", () => {
         cancelWalk();
+        if (firstStageGuideActive && stage.level?.tutorial && mapSelection.id === stage.id) {
+          enterStage(stage);
+          return;
+        }
         audio.playUi("ui-select");
         selectStage(stage);
       });
@@ -337,14 +407,15 @@ export function mountCampaign(
     });
     applyUnlockVisibility(false);
     $("start-level").addEventListener("click", () => {
-      const mission = mapSelection.level;
-      if (!mission) return;
-      audio.playUi("ui-confirm");
-      const chosen = save.globalLoadout.length
-        ? save.globalLoadout
-        : save.snapshot.loadouts[mapSelection.id];
-      onEnter(mission, chosen);
+      enterStage(mapSelection);
     });
+    $("dismiss-first-stage-guide").addEventListener("click", () => {
+      audio.playUi("ui-close");
+      dismissFirstStageGuide();
+    });
+    for (const id of ["open-loadout", "open-talents", "open-check-in", "map-settings", "map-viewport"]) {
+      $(id).addEventListener("click", () => dismissFirstStageGuide());
+    }
     const toggleDescription = () => {
       if (!$("stage-desc").classList.contains("expandable")) return;
       audio.playUi("ui-tab");
@@ -353,18 +424,51 @@ export function mountCampaign(
     };
     $("toggle-description").addEventListener("click", toggleDescription);
     $("map-description").addEventListener("click", toggleDescription);
+    const mapSpace = document.querySelector<HTMLElement>(".map-space");
+    const mapWorld = document.querySelector<HTMLElement>(".map-world");
+    const hasAspectRatio = supportsCss("aspect-ratio", "1 / 1");
+    const worldRatio = WORLD_WIDTH / WORLD_HEIGHT;
+    const syncMapWorldSize = () => {
+      if (!mapSpace || !mapWorld) return;
+      const spaceRect = mapSpace.getBoundingClientRect();
+      if (spaceRect.width < 1 || spaceRect.height < 1) return;
+      if (hasAspectRatio) {
+        if (mapWorld.style.width || mapWorld.style.height) {
+          mapWorld.style.width = "";
+          mapWorld.style.height = "";
+        }
+        const rect = mapWorld.getBoundingClientRect();
+        if (rect.width >= 1 && rect.height >= 1) return;
+      }
+      const width = Math.min(spaceRect.width, spaceRect.height * worldRatio);
+      const height = width / worldRatio;
+      if (width > 0 && height > 0) {
+        mapWorld.style.width = `${width}px`;
+        mapWorld.style.height = `${height}px`;
+      }
+    };
+    refreshMapWorldSize = syncMapWorldSize;
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(() => {
         if (!descriptionExpanded) {
           cancelAnimationFrame(descriptionRaf);
           descriptionRaf = requestAnimationFrame(syncDescriptionToggle);
         }
+        syncMapWorldSize();
       }).observe($("map-description"));
-    } else {
-      window.addEventListener("resize", () => {
-        if (!descriptionExpanded) syncDescriptionToggle();
-      });
+      if (mapSpace) {
+        new ResizeObserver(() => {
+          syncMapWorldSize();
+          updateFirstStageSpotlight();
+        }).observe(mapSpace);
+      }
     }
+    window.addEventListener("resize", () => {
+      if (!descriptionExpanded) syncDescriptionToggle();
+      syncMapWorldSize();
+      updateFirstStageSpotlight();
+    });
+    syncMapWorldSize();
     selectStage(mapSelection);
   }
   function updateRegionStops(stage: Stage) {
@@ -413,7 +517,7 @@ export function mountCampaign(
       regionLabels[i].classList.toggle("current", i === chapter);
     });
     updateRegionStops(stage);
-    showStageLoadout(map ?? null);
+    loadout.setStage(map ?? null);
     refreshTalents();
     const stars = level ? save.snapshot.ratings[id] ?? 0 : 0;
     campaignNodes.forEach(({ node, small }, i) => {
@@ -471,12 +575,15 @@ export function mountCampaign(
     );
     $("travel-note").textContent = note;
     $("travel-note").hidden = !note;
+    applyFirstStageGuideDom(false);
   }
 
   buildCampaign();
   return {
     open(id = mapSelection.id, note = "") {
+      dismissFirstStageGuide();
       revealView("campaign-view");
+      refreshMapWorldSize();
       cancelWalk();
       const nextUnlocked = unlockedThroughIndex(save.snapshot.ratings);
       const target =
@@ -491,6 +598,25 @@ export function mountCampaign(
       selectStage(target, note);
       campaignNodes[target.index].node.focus({ preventScroll: true });
       onMapReady?.();
+    },
+    guideFirstStage() {
+      if (save.snapshot.firstStageGuideDone || Object.keys(save.snapshot.ratings).length > 0) {
+        return;
+      }
+      const tutorialStage = STAGES.find((stage) => stage.level?.tutorial) ?? STAGES[0];
+      if (!tutorialStage?.level) return;
+      save.markFirstStageGuideDone();
+      firstStageGuideActive = true;
+      refreshMapWorldSize();
+      selectStage(tutorialStage);
+      applyFirstStageGuideDom(true);
+      $("start-level").focus({ preventScroll: true });
+    },
+    refreshLoadout() {
+      loadout.refresh();
+    },
+    openLoadout(focusBuilding?: BuildingId) {
+      loadout.open(focusBuilding);
     },
   };
 }

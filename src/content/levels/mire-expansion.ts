@@ -88,8 +88,12 @@ export const MIRE_EXPANSION_LEVELS: Readonly<Record<string, Level>> = {
       [[2,0],[4,2],[7,1],[11,1],[14,0]],
     ],
     land: [[[8,11],[12,11],[15,10],[16,12],[14,14],[8,14]]],
-    plots: [[29,3],[27,5],[24,6],[22,6],[19,5],[17,3],[15,5],[13,6],[10,6],[6,6],[4,4],
-      [29,14],[27,16],[23,14],[25,13],[20,13],[17,14],[15,14],[12,12],[10,12],[7,8]],
+    plots: [
+      // North lane: staggered U-bends & core approach (2+ tiles clear of北堤闸 [21,6])
+      [29,3],[27,5],[25,3],[25,5],[23,6],[19,5],[16,5],[14,6],[10,4],[10,6],[7,4],[6,6],
+      // South lane & raft bridgehead (2+ tiles clear of南滩闸 [19,13])
+      [29,14],[25,13],[23,14],[21,13],[17,14],[15,13],[12,13],[10,12],[9,8],
+    ],
     bridges: [
       { from: [8, 7], to: [8, 11], style: "mire-raft" },
     ],
@@ -97,7 +101,7 @@ export const MIRE_EXPANSION_LEVELS: Readonly<Record<string, Level>> = {
       { kind: "mire-backwash", at: [21,6], from: [21,7], to: [25,7], cooldownGroup: "reed-fork", label: "北堤闸" },
       { kind: "mire-backwash", at: [19,13], from: [19,12], to: [23,12], cooldownGroup: "reed-fork", label: "南滩闸" },
     ],
-    scenery: [{ at: [5,3], kind: "cabin" }, { at: [3,10], kind: "skiff" }, { at: [16,9], kind: "reeds" },
+    scenery: [{ at: [5,3], kind: "cabin" }, { at: [5,10], kind: "skiff" }, { at: [16,9], kind: "reeds" },
       { at: [23,10], kind: "reeds" }, { at: [28,11], kind: "skiff" }],
   }),
   "15": mireLevel({
@@ -142,8 +146,8 @@ export const MIRE_EXPANSION_LEVELS: Readonly<Record<string, Level>> = {
       { kind: "mire-beacon", at: [21,8], center: [22,7], label: "东埠灯" },
     ],
     scenery: [
-      { at: [26,2], kind: "cabin" }, { at: [17,4], kind: "ruins" },
-      { at: [5,5], kind: "skiff" }, { at: [26,16], kind: "skiff" },
+      { at: [28,4], kind: "cabin" }, { at: [17,4], kind: "ruins" },
+      { at: [8,5], kind: "skiff" }, { at: [23,15], kind: "skiff" },
       { at: [9,15], kind: "reeds" }, { at: [25,11], kind: "reeds" },
     ],
   }),
@@ -193,7 +197,7 @@ export const MIRE_EXPANSION_LEVELS: Readonly<Record<string, Level>> = {
     ],
     scenery: [
       { at: [14,2], kind: "ruins" }, { at: [7,4], kind: "cabin" },
-      { at: [27,10], kind: "skiff" }, { at: [3,13], kind: "skiff" },
+      { at: [27,8], kind: "skiff" }, { at: [3,13], kind: "skiff" },
       { at: [25,11], kind: "reeds" }, { at: [24,19], kind: "ruins" },
     ],
   }),
@@ -202,8 +206,8 @@ export const MIRE_EXPANSION_LEVELS: Readonly<Record<string, Level>> = {
     description: "雾脊双岸以西，岔流将旧芦圃切分成数座苇田沙岛。北路绕围篱长堤，东路在中心苇岛连番换岸，南路沿苔下田埂直插西南合流口。腐冠瘴母守在出口，击破她孵出的孢囊才能断绝供养。",
     entries: [
       approach("north", "北圃旧篱", 0, [[33,4],[26,4],[26,2],[17,2],[17,5],[9,5],[9,10],[5,10],reedPensCore]),
-      approach("east", "东圃换岸", 3, [[33,11],[27,11],[27,8],[19,8],[19,12],[11,12],[11,14],reedPensCore]),
-      approach("south", "苔下田埂", 6, [[33,19],[27,19],[27,16],[17,16],[17,19],[11,19],[11,14],reedPensCore]),
+      approach("east", "东圃换岸", 3, [[33,11],[29,11],[29,14],[26,14],[26,8],[17,8],[17,10],[20,10],[20,12],[11,12],[11,14],[8,14],[8,16],[5,16],reedPensCore]),
+      approach("south", "苔下田埂", 6, [[33,19],[27,19],[27,16],[17,16],[17,19],[11,19],[11,14],[8,14],[8,16],[5,16],reedPensCore]),
     ],
     shallows: [[29,4],[30,4],[29,11],[30,11],[31,11],[29,19],[30,19],[31,19],[19,16],[20,16]],
     water: [
@@ -225,12 +229,16 @@ export const MIRE_EXPANSION_LEVELS: Readonly<Record<string, Level>> = {
       [[15,15],[22,15],[22,20],[15,20]],
     ],
     plots: [
-      // North fence dyke (inner bends & alternating flanks)
-      [31,3],[28,5],[25,3],[19,3],[16,4],[10,4],[8,6],[7,9],[4,11],
-      // East island-hop & central polder
-      [31,10],[28,12],[26,9],[20,7],[18,9],[18,11],[10,11],[8,13],[6,13],
-      // South bund & convergence kill-zone
-      [31,18],[28,20],[26,17],[21,15],[18,17],[16,18],[10,18],[10,16],[8,15],
+      // North fence dyke & North-East crossfire meadow
+      [30,3],[28,5],[25,3],[19,3],[28,7],[18,6],
+      // East entry, South-East crossfire & South entry
+      [31,10],[27,10],[28,12],[28,15],[26,17],[28,18],[31,18],
+      // Central Reed Polder Island
+      [18,9],[21,11],[18,11],
+      // South-Center Bund Polder (2+ tiles clear of 田埂闸 [20,17])
+      [18,15],[18,17],[16,17],
+      // West Sanctuary 3-lane convergence (2+ tiles clear of 换岸灯 [10,13])
+      [8,6],[10,7],[8,9],[10,11],[6,11],[8,12],[7,15],[10,16],[10,18],
     ],
     bridges: [
       { from: [21, 2], to: [25, 2] },
@@ -248,14 +256,14 @@ export const MIRE_EXPANSION_LEVELS: Readonly<Record<string, Level>> = {
       { at: [19,5], kind: "cabin" }, { at: [30,14], kind: "ruins" },
       { at: [14,8], kind: "reeds" }, { at: [23,12], kind: "reeds" },
       { at: [14,17], kind: "reeds" }, { at: [24,20], kind: "skiff" },
-      { at: [2,19], kind: "skiff" },
+      { at: [13,15], kind: "skiff" },
     ],
   }),
   "18": mireLevel({
     id: "18", name: "苔礁哨堡", width: 36, height: 24, seed: 180844,
     description: "从沉篱芦荡下到西南苔礁。北壁石埂、东堤长桥与南塘渡头三路跨越宽阔护堡水道，直逼石堡前庭。东堤与南桥的倒潮闸共用水仓，堡前引灯可把炮火集中到最后的汇合口。",
     entries: [
-      approach("north", "北壁石埂", 0, [[25,0],[25,3],[19,3],[19,7],[11,7],[11,10],[7,10],mossKeepCore], "arch"),
+      approach("north", "北壁石埂", 0, [[25,0],[25,1],[28,1],[28,5],[25,5],[25,3],[19,3],[19,7],[14,7],[14,5],[6,5],[6,8],[11,8],[11,10],[7,10],mossKeepCore], "arch"),
       approach("east", "东堤长桥", 3, [[35,10],[29,10],[29,8],[24,8],[24,12],[12,12],mossKeepCore]),
       approach("south", "南塘渡头", 7, [[35,20],[29,20],[29,22],[23,22],[23,18],[12,18],[12,12],mossKeepCore], "landing"),
     ],
@@ -267,10 +275,10 @@ export const MIRE_EXPANSION_LEVELS: Readonly<Record<string, Level>> = {
       [[24,14],[36,14],[36,17],[28,17],[23,16]],
     ],
     land: [
-      // Grand Fortified Moss-Reef Citadel Island
-      [[3,6],[6,5],[12,5],[15,8],[15,15],[14,19],[9,20],[4,18],[2,14],[2,9]],
-      // North Rocky Headland
-      [[16,0],[28,0],[28,7],[17,7],[16,4]],
+      // Grand Fortified Moss-Reef Citadel Island (expanded north for rampart S-bend)
+      [[4,4],[15,4],[15,15],[14,19],[9,20],[4,18],[2,14],[2,8]],
+      // North Rocky Headland (expanded east to carry the winding stone rampart)
+      [[16,0],[30,0],[30,7],[17,7],[16,4]],
       // East Outer Causeway Bank
       [[23,7],[36,7],[36,14],[24,14],[23,11]],
       // South Ferry Peninsula
@@ -281,14 +289,14 @@ export const MIRE_EXPANSION_LEVELS: Readonly<Record<string, Level>> = {
       [[16,19],[20,19],[20,21],[16,21]],
     ],
     plots: [
-      // Citadel inner ramparts & staggered forecourt kill-zone
-      [6,11],[9,11],[10,8],[13,8],[12,10],[14,11],[13,13],[11,15],[13,17],[11,18],[8,13],
-      // North headland (inner bends & bridgehead)
-      [24,2],[21,2],[20,4],[18,6],
-      // East causeway & gatehouse islet
-      [33,9],[30,11],[28,9],[25,9],[25,11],[20,10],
-      // South landing & gatehouse islet
-      [33,19],[30,21],[26,21],[24,20],[17,20],[19,19],
+      // Citadel Island ramparts & forecourt (2+ tiles clear of 堡前灯 [10,13])
+      [8,9],[12,9],[14,9],[9,11],[13,11],[8,13],[13,13],[10,15],[13,15],[11,17],[13,17],
+      // North Rocky Headland (inner bends & bridgehead)
+      [26,2],[23,2],[21,4],[20,6],
+      // East Outer Causeway (cleanly staggered, leaving moat sluice islet uncluttered)
+      [32,9],[30,11],[28,9],[25,10],[25,12],
+      // South Ferry Peninsula (cleanly staggered, leaving moat sluice islet uncluttered)
+      [32,19],[30,21],[28,21],[26,21],[24,19],
     ],
     bridges: [
       { from: [14, 7], to: [19, 7] },
@@ -301,9 +309,9 @@ export const MIRE_EXPANSION_LEVELS: Readonly<Record<string, Level>> = {
       { kind: "mire-beacon", at: [10,13], center: [11,12], label: "堡前灯" },
     ],
     scenery: [
-      { at: [7,8], kind: "mire-keep" }, { at: [5,9], kind: "ruins" }, { at: [10,6], kind: "ruins" },
+      { at: [4,13], kind: "mire-keep" }, { at: [5,10], kind: "ruins" }, { at: [10,6], kind: "ruins" },
       { at: [18,15], kind: "skiff" }, { at: [13,21], kind: "skiff" },
-      { at: [4,16], kind: "reeds" }, { at: [29,15], kind: "reeds" },
+      { at: [10,20], kind: "reeds" }, { at: [26,14], kind: "reeds" },
     ],
   }),
 };

@@ -33,7 +33,7 @@ function viperBody(
   };
   const idx = spine.map((_, i) => i);
   const strip = (color: string, a: number, b: number, pad = 0) =>
-    p(color, ...idx.map((i) => edge(i, a, pad)), ...idx.toReversed().map((i) => edge(i, b, pad)));
+    p(color, ...idx.map((i) => edge(i, a, pad)), ...[...idx].reverse().map((i) => edge(i, b, pad)));
 
   const dark = "#2b4434";
   const mid = "#4a6a4a";

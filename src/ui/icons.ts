@@ -1,3 +1,5 @@
+import { hasOwn } from "../engine/has-own.ts";
+
 const ICONS = {
   range: '<circle cx="12" cy="12" r="7"/><path d="M12 2v6m0 8v6M2 12h6m8 0h6"/>',
   expand: '<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
@@ -39,9 +41,10 @@ const ICONS = {
   mire: '<path d="M4 13a8 7 0 0 1 16 0Z"/><path d="M9 13v4a2 2 0 0 0 6 0v-4M3 20c3-2 6 2 9 0s6 2 9 0"/><circle cx="7" cy="5" r="1.2"/><circle cx="17" cy="4" r="1.5"/>',
   flame: '<path d="M12 2.5c2 3.2 5 5.5 5 9.8a5 5 0 0 1-10 0c0-2.4 1-4.3 2.5-5.8.2 1.7 1.1 2.7 2.2 3C11 6.7 11.4 4.4 12 2.5Z"/>',
   sparkle: '<path d="M12 3c0 6 3 9 9 9-6 0-9 3-9 9 0-6-3-9-9-9 6 0 9-3 9-9Z"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m9.5 15 1.8 1.8 3.6-3.8"/>',
 };
 export const icon = (name: keyof typeof ICONS) =>
   '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + "</svg>";
 export function isIcon(name: string): name is keyof typeof ICONS {
-  return Object.hasOwn(ICONS, name);
+  return hasOwn(ICONS, name);
 }

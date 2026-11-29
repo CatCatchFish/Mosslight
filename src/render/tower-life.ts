@@ -120,6 +120,9 @@ const LIGHT: Partial<Record<TowerId, { color: string; rx: number; ry: number; sp
   frost: { color: "#9fe6ff", rx: 13, ry: 5.5, speed: 2.1 },
   storm: { color: "#b49cff", rx: 12, ry: 5, speed: 3.4 },
   prism: { color: "#d7ffc7", rx: 11, ry: 4.5, speed: 1.6 },
+  "wind-vane": { color: "#c9f5dc", rx: 12, ry: 5, speed: 2.8 },
+  "chime-belfry": { color: "#ffe08c", rx: 14, ry: 6, speed: 2.2 },
+  "cloud-jar": { color: "#a8e6ff", rx: 13, ry: 5.5, speed: 2.6 },
 };
 
 /** Colored light pool on the ground under glowing towers, flaring when they fire. */

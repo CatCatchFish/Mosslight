@@ -1,4 +1,6 @@
+import { hasOwn } from "../engine/has-own.ts";
 import { clamp } from "../engine/route.ts";
+import { matchesFocusVisible, supportsCss } from "../platform/compat.ts";
 import { $ } from "./dom.ts";
 import { icon } from "./icons.ts";
 
@@ -23,15 +25,46 @@ type Gesture =
   | { kind: "pinch"; center: Position; distance: number };
 
 export function mountBattleViewport() {
+  const gameView = $("game-view");
   const space = $("battle-space");
   const world = $("battle-world");
   const toggle = $("battle-viewport");
   const hint = $("battle-pan-hint");
   const pointers = new Map<number, Position>();
+  const hasAspectRatio = supportsCss("aspect-ratio", "1 / 1");
   let scale = 1, x = 0, y = 0;
   let viewWidth = 0, viewHeight = 0, worldWidth = 0, worldHeight = 0;
   let gesture: Gesture | undefined;
   let suppressClick = false;
+
+  function capturePointer(id: number) {
+    try { space.setPointerCapture(id); } catch { /* ignore stale or unsupported capture */ }
+  }
+
+  function releasePointer(id: number) {
+    try {
+      if (space.hasPointerCapture(id)) space.releasePointerCapture(id);
+    } catch { /* ignore stale or unsupported capture */ }
+  }
+
+  function boardRatio(): number {
+    const raw =
+      gameView.style.getPropertyValue("--board-ratio") ||
+      getComputedStyle(gameView).getPropertyValue("--board-ratio");
+    const parsed = Number.parseFloat(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 1.6923077;
+  }
+
+  function applyFallbackBoardSize(containerWidth: number, containerHeight: number) {
+    const ratio = boardRatio();
+    const width = Math.min(containerWidth, containerHeight * ratio);
+    const height = width / ratio;
+    if (width > 0 && height > 0) {
+      world.style.width = `${width}px`;
+      world.style.height = `${height}px`;
+    }
+    return { width, height };
+  }
 
   function updateControls() {
     const zoomed = scale > 1;
@@ -61,11 +94,30 @@ export function mountBattleViewport() {
 
   function fitBounds() {
     const view = space.getBoundingClientRect();
-    const board = world.getBoundingClientRect();
     viewWidth = view.width;
     viewHeight = view.height;
-    worldWidth = board.width / scale;
-    worldHeight = board.height / scale;
+    if (!hasAspectRatio && viewWidth > 0 && viewHeight > 0) {
+      const fitted = applyFallbackBoardSize(viewWidth, viewHeight);
+      worldWidth = fitted.width;
+      worldHeight = fitted.height;
+      setView(scale, x, y);
+      return;
+    }
+    if (world.style.width || world.style.height) {
+      world.style.width = "";
+      world.style.height = "";
+    }
+    let board = world.getBoundingClientRect();
+    if ((board.width < 1 || board.height < 1) && viewWidth > 0 && viewHeight > 0) {
+      // Defensive fallback for legacy WebViews where CSS aspect-ratio / dvh failed to resolve.
+      const fitted = applyFallbackBoardSize(viewWidth, viewHeight);
+      board = world.getBoundingClientRect();
+      worldWidth = board.width > 0 ? board.width / scale : fitted.width;
+      worldHeight = board.height > 0 ? board.height / scale : fitted.height;
+    } else {
+      worldWidth = board.width / scale;
+      worldHeight = board.height / scale;
+    }
     setView(scale, x, y);
   }
 
@@ -73,8 +125,7 @@ export function mountBattleViewport() {
     const ids = [...pointers.keys()];
     pointers.clear();
     gesture = undefined;
-    for (const id of ids)
-      if (space.hasPointerCapture(id)) space.releasePointerCapture(id);
+    for (const id of ids) releasePointer(id);
     space.classList.remove("dragging");
     fitBounds();
     setView(nextScale, 0, 0);
@@ -101,13 +152,16 @@ export function mountBattleViewport() {
     if (!pointers.delete(id)) return;
     const remaining = pointers.values().next().value;
     gesture = remaining ? startDrag(remaining, true) : undefined;
-    if (space.hasPointerCapture(id)) space.releasePointerCapture(id);
+    releasePointer(id);
     if (!remaining) space.classList.remove("dragging");
   }
 
-  const resize = new ResizeObserver(fitBounds);
-  resize.observe(space);
-  resize.observe(world);
+  if (typeof ResizeObserver !== "undefined") {
+    const resize = new ResizeObserver(fitBounds);
+    resize.observe(space);
+    resize.observe(world);
+  }
+  window.addEventListener("resize", fitBounds);
 
   toggle.addEventListener("click", toggleZoom);
   space.addEventListener("pointerdown", (event) => {
@@ -122,7 +176,7 @@ export function mountBattleViewport() {
     } else {
       gesture = measurePinch();
       suppressClick = true;
-      for (const id of pointers.keys()) space.setPointerCapture(id);
+      for (const id of pointers.keys()) capturePointer(id);
       space.classList.add("dragging");
     }
   });
@@ -149,7 +203,7 @@ export function mountBattleViewport() {
       if (!gesture.moved) {
         if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
         gesture.moved = suppressClick = true;
-        space.setPointerCapture(event.pointerId);
+        capturePointer(event.pointerId);
         space.classList.add("dragging");
       }
       setView(scale, gesture.offset.x + dx, gesture.offset.y + dy);
@@ -167,13 +221,13 @@ export function mountBattleViewport() {
     event.stopImmediatePropagation();
   }, true);
   space.addEventListener("keydown", (event) => {
-    if (scale === 1 || event.ctrlKey || event.metaKey || event.altKey || !Object.hasOwn(directions, event.key)) return;
+    if (scale === 1 || event.ctrlKey || event.metaKey || event.altKey || !hasOwn(directions, event.key)) return;
     event.preventDefault();
     const [dx, dy] = directions[event.key as keyof typeof directions];
     setView(scale, x + dx * KEY_STEP, y + dy * KEY_STEP);
   });
   world.addEventListener("focusin", (event) => {
-    if (scale === 1 || !(event.target instanceof HTMLElement) || !event.target.matches(":focus-visible")) return;
+    if (scale === 1 || !(event.target instanceof HTMLElement) || !matchesFocusVisible(event.target)) return;
     const visible = space.getBoundingClientRect();
     const target = event.target.getBoundingClientRect();
     const dx = Math.max(0, visible.left - target.left) - Math.max(0, target.right - visible.right);

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   REVIEW_PROMPT_STAGES,
   ReviewPromptController,
+  reviewPromptCopyFor,
   sanitizeReviewPrompts,
 } from "../src/platform/review.ts";
 import { SAVE_KEY, SaveStore } from "../src/platform/save.ts";
@@ -129,4 +130,17 @@ test("review controller bridges to native TapReview plugin and degrades safely w
     reason: "failed",
     message: "tap review unavailable",
   });
+});
+
+test("review prompt copy provides milestone-specific, non-incentivized messages for stages 06 and 12", () => {
+  const stage06 = reviewPromptCopyFor("06");
+  const stage12 = reviewPromptCopyFor("12");
+  assert.match(stage06.lead, /裂谷领主/);
+  assert.match(stage06.body, /无广告.*无内购/);
+  assert.match(stage12.lead, /凛冬麋王/);
+  assert.match(stage12.body, /TapTap/);
+  for (const copy of [stage06, stage12]) {
+    assert.ok(copy.title.length > 0 && copy.confirmLabel.length > 0 && copy.laterLabel.length > 0);
+    assert.doesNotMatch(`${copy.title}${copy.lead}${copy.body}${copy.confirmLabel}`, /五星|好评返现|送礼|领奖/);
+  }
 });

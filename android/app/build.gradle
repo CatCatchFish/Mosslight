@@ -18,8 +18,8 @@ android {
         applicationId "com.mosslight.expedition"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 35
-        versionName "1.1.4"
+        versionCode 39
+        versionName "1.2.0"
         buildConfigField "String", "TAPDB_CLIENT_ID", "\"${javaString(tapDBClientId)}\""
         buildConfigField "String", "TAPDB_CLIENT_TOKEN", "\"${javaString(tapDBClientToken)}\""
         buildConfigField "String", "TAPDB_REGION", "\"${javaString(tapDBRegion)}\""
